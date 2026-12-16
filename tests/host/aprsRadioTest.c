@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // APRS through the radio core (docs/spec/aprs.md 6, 7, 9): the engine (core/aprs/aprs.c) and radio_sm.c's APRS block
 // in an FM-only build, against a fake board with an AFSK transmitter whose tones are decoded back to AX.25 frames.
 // Defaults (nothing sent), the amateur and callsign rules, beacon triggers and the hard minimum, CSMA on a busy
@@ -626,6 +627,24 @@ static void test_busy_channel(void)
 	CHECK(hw.starts == 1);
 }
 
+// A frame stays counted in the queue during its retry wait: Turn off waits for it before it gives the channel back
+static void test_rf_queued_during_wait(void)
+{
+	aprs_view_t v;
+	reset();
+	aprs_set_test_call("Q1TST");
+	configure(60, false);
+	hw.noise_on_aprs = 30;	// a carrier on 144.390
+	run(71u * 1000u);	// the first try gives up, and the retry wait starts
+	aprs_get_view(&v);
+	// The first try is held off by the carrier, and the frame stays counted in the retry wait
+	CHECK(v.rf_busy == 1 && !aprs_rf_pending() && aprs_rf_queued());
+	hw.noise_on_aprs = 120;
+	run(20u * 1000u);
+	// The retry sends it and the queue is empty
+	CHECK(hw.starts == 1 && !aprs_rf_queued());
+}
+
 // The wait after a busy or failed try is only for the try that follows it. Its time stamp is not compared again
 // later: half the clock's range on (24.8 days) it would read as still to come, and nothing would be sent
 static void test_retry_wait_uptime(void)
@@ -1058,6 +1077,28 @@ static void test_message_ends_blocked(void)
 	aprs_view_t v;
 	aprs_get_view(&v);
 	CHECK(v.block == APRS_NOT_AMATEUR && !v.msg_pending && hw.starts == 3);
+	aprs_outbox_t out;
+	CHECK(aprs_outbox_count() == 1 && aprs_outbox_get(0, &out) && out.state == APRS_OUT_FAILED);
+	CHECK(aprs_outbox_delete(0) && aprs_outbox_count() == 0);
+}
+
+// Deleting the message that is being sent stops its retries, not only its row
+static void test_outbox_delete_active(void)
+{
+	reset();
+	aprs_set_test_call("Q1TST");
+	configure(0, false);
+	CHECK(aprs_send_message("Q1ABC-9", "Hello"));
+	CHECK(wait_start(1, 5000));
+	wait_idle();
+	aprs_outbox_t out;
+	CHECK(aprs_outbox_count() == 1 && aprs_outbox_get(0, &out) && out.state == APRS_OUT_PENDING);
+	CHECK(aprs_outbox_delete_match(out.to, out.text, out.msgno));
+	run(100u * 1000u);
+	aprs_view_t v;
+	aprs_get_view(&v);
+	CHECK(!v.msg_pending);
+	CHECK(hw.starts == 1);	// no retry went out
 }
 
 static void test_messages(void)
@@ -1077,8 +1118,14 @@ static void test_messages(void)
 	aprs_set_cfg(&bad, now);
 	CHECK(!aprs_send_message("Q1ABC-9", "Hello"));
 	aprs_set_cfg(&cfg, now);
+	CHECK(aprs_outbox_count() == 0);
 	CHECK(aprs_send_message("Q1ABC-9", "Hello"));
 	CHECK(aprs_send_message("Q1ABC-9", "Again"));	// newest message replaces the pending retry
+	CHECK(aprs_outbox_count() == 2);
+	aprs_outbox_t out;
+	CHECK(aprs_outbox_get(0, &out) && strcmp(out.to, "Q1ABC-9") == 0 && strcmp(out.text, "Again") == 0 &&
+	      out.state == APRS_OUT_PENDING);
+	CHECK(aprs_outbox_get(1, &out) && strcmp(out.text, "Hello") == 0 && out.state == APRS_OUT_FAILED);
 	CHECK(wait_start(1, 5000));
 	CHECK(nframes == 1);
 	char msgno[8] = "";
@@ -1101,6 +1148,7 @@ static void test_messages(void)
 	aprs_view_t v;
 	aprs_get_view(&v);
 	CHECK(v.msg_acked || !v.msg_pending);
+	CHECK(aprs_outbox_get(0, &out) && out.state == APRS_OUT_ACKED);
 	// a message to us: kept and acked
 	nframes = 0;
 	rx_line("Q1ABC-9>APRS,WIDE1-1::Q1TST-7  :Hi there{42");
@@ -2583,6 +2631,7 @@ int main(void)
 	test_afsk_not_ready();
 	test_min_interval();
 	test_busy_channel();
+	test_rf_queued_during_wait();
 	test_retry_wait_uptime();
 	test_bcast_channel();
 	test_ptt_cuts();
@@ -2601,6 +2650,7 @@ int main(void)
 	test_queue_pool();
 	test_messages();
 	test_message_ends_blocked();
+	test_outbox_delete_active();
 	test_third_party_messages();
 	test_message_options();
 	test_message_replaces_pending();

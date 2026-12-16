@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // Bell 202 AFSK on PCM (afsk.h)
 #include <string.h>
 #include "aprs/afsk.h"
@@ -179,6 +180,9 @@ static void path_sample(afsk_demod_t *d, afsk_path_t *p, int32_t x, int32_t x_ol
 		if (n != 0) {
 			deliver(d, &p->hdlc, n);
 		}
+		if (d->bit_fn != NULL) {
+			d->bit_fn(mark, (uint8_t)(p == &d->path[0] ? 0u : 1u), d->bit_ctx);
+		}
 	}
 	if (mark != p->last_mark) {
 		// fast pull in on the preamble, gentle inside a frame where one noisy edge must not move the clock far
@@ -222,6 +226,12 @@ void afsk_demod(afsk_demod_t *d, const int16_t *s, size_t n)
 	while (n--) {
 		sample(d, *s++);
 	}
+}
+
+void afsk_demod_set_bits(afsk_demod_t *d, afsk_bit_fn fn, void *ctx)
+{
+	d->bit_fn = fn;
+	d->bit_ctx = ctx;
 }
 
 uint32_t afsk_demod_fcs_errors(const afsk_demod_t *d)

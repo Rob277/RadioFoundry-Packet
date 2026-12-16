@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // APRS on FM (aprs.h, aprs_int.h): everything AX.25. Who we are (the callsign), the frame queue and the AFSK jobs the
 // radio core sends, our packets (position, status, messages with acks), the KISS TNC and APRS-IS lines on the host
 // port, and receive (the demodulator, station list, messages to us, digipeater, iGate). Built with CONFIG_APRS_AFSK;
@@ -8,6 +9,11 @@
 #if CONFIG_APRS_AFSK
 #include <string.h>
 #include "aprs/aprs_int.h"
+#include "packet/packet.h"
+#include "packet/il2p_tx.h"
+#if CONFIG_PACKET
+static void aprs_bits(bool mark, uint8_t path, void *ctx);	// below: the demodulator's bit decisions to IL2P
+#endif
 #include "aprs/hdlc.h"
 #include "aprs/kiss.h"
 #include "board.h"
@@ -30,7 +36,7 @@
 #define MSG_DUP_MS	30000u
 #define IDENT_CHECK_MS	5000u
 
-enum { K_BEACON, K_STATUS, K_MSG, K_ACK, K_HOST, K_GATE, K_DIGI };
+enum { K_BEACON, K_STATUS, K_MSG, K_ACK, K_HOST, K_GATE, K_DIGI, K_PKT, K_PKT_IL2P };
 
 static uint8_t rf_block(void);
 
@@ -61,6 +67,13 @@ const char *aprs_path_text(uint8_t path)
 uint32_t aprs_cfg_freq(const aprs_cfg_t *c)
 {
 	return c->region == APRS_REGION_CUSTOM ? c->freq_hz : aprs_region_hz(c->region);
+}
+
+// The channel in use: the packet terminal's while it has the modem, else the APRS setting
+static uint32_t rf_hz(void)
+{
+	uint32_t hz = aprs_borrow_hz();
+	return hz != 0u ? hz : aprs_cfg_freq(&aprs_s.cfg);
 }
 
 bool aprs_amateur_hz(uint32_t hz)
@@ -339,8 +352,9 @@ static bool band_tx(uint32_t hz)
 
 static uint8_t rf_block(void)
 {
-	uint32_t hz = aprs_cfg_freq(&aprs_s.cfg);
-	if (!aprs_s.me_ok) {
+	uint32_t hz = rf_hz();
+	// Packet brings its own callsign: APRS's callsign does not gate the borrowed modem
+	if (aprs_borrow_hz() == 0 && !aprs_s.me_ok) {
 		return APRS_NO_CALL;
 	}
 	if (hz == 0) {
@@ -406,6 +420,9 @@ static bool q_refused(uint8_t kind)
 // Queue an AX.25 UI frame from us (lock held); path: a comma list or "" / NULL
 static bool queue_frame(uint8_t kind, const char *path, const char *info, size_t n)
 {
+	if (aprs_borrow_hz() != 0) {
+		return false;	// the packet terminal has the modem: APRS frames wait
+	}
 	if (!aprs_s.me_ok) {
 		return false;
 	}
@@ -442,6 +459,9 @@ static bool queue_frame(uint8_t kind, const char *path, const char *info, size_t
 // Raw frame (digipeated, from the host) into the queue (lock held)
 static bool queue_raw(uint8_t kind, const uint8_t *frame, size_t n)
 {
+	if (aprs_borrow_hz() != 0 && kind != K_PKT && kind != K_PKT_IL2P) {
+		return false;	// while borrowed, only the packet terminal's frames go out
+	}
 	if (n == 0 || n > AX25_FRAME_MAX) {
 		return false;
 	}
@@ -525,7 +545,7 @@ static void host_is_line(const char *line, size_t n)
 // Our own packet straight to APRS-IS: "CALL>APRDF?,TCPIP*:info"
 static void own_to_is(const char *info, size_t n)
 {
-	if (!aprs_s.cfg.to_is || !aprs_s.cfg.kiss || !aprs_s.me_ok) {
+	if (aprs_borrow_hz() != 0 || !aprs_s.cfg.to_is || !aprs_s.cfg.kiss || !aprs_s.me_ok) {
 		return;
 	}
 	char line[AX25_CALL_LEN + 4 + 20 + AX25_INFO_MAX];
@@ -587,7 +607,7 @@ bool aprs_ax25_beacon(const position_fix_t *f, bool rf)
 
 bool aprs_ax25_can_send(void)
 {
-	return aprs_s.block == APRS_OK || (aprs_s.cfg.to_is && aprs_s.cfg.kiss);
+	return aprs_borrow_hz() == 0 && (aprs_s.block == APRS_OK || (aprs_s.cfg.to_is && aprs_s.cfg.kiss));
 }
 
 void aprs_ax25_view(aprs_view_t *v)
@@ -665,6 +685,36 @@ void aprs_ax25_tick(uint32_t now_ms)
 	}
 }
 
+// Mark the newest outbox entry for to / msgno as state
+static void outbox_state(const char *to, const char *msgno, uint8_t state)
+{
+	for (uint8_t i = 0; i < aprs_s.nout; i++) {
+		if (strcmp(aprs_s.outbox[i].to, to) == 0 && strcmp(aprs_s.outbox[i].msgno, msgno) == 0) {
+			if (aprs_s.outbox[i].state != state) {
+				aprs_s.outbox[i].state = state;
+				aprs_changed();
+			}
+			return;
+		}
+	}
+}
+
+static void outbox_push(const char *to, const char *text, const char *msgno)
+{
+	if (aprs_s.nout < APRS_OUTBOX) {
+		aprs_s.nout++;
+	}
+	memmove(&aprs_s.outbox[1], &aprs_s.outbox[0], (size_t)(aprs_s.nout - 1u) * sizeof aprs_s.outbox[0]);
+	aprs_outbox_t *m = &aprs_s.outbox[0];
+	memset(m, 0, sizeof *m);
+	strcpy(m->to, to);
+	strcpy(m->text, text);
+	strcpy(m->msgno, msgno);
+	m->ms = aprs_s.now;
+	m->state = APRS_OUT_PENDING;
+	aprs_changed();
+}
+
 void aprs_ax25_service(void)
 {
 	// This half's view fields first: the returns below leave them set
@@ -677,6 +727,7 @@ void aprs_ax25_service(void)
 		return;
 	}
 	if (aprs_s.out.acked || aprs_s.out.tries >= APRS_MSG_TRIES) {	// even when blocked: nothing is left to send
+		outbox_state(aprs_s.out.to, aprs_s.out.msgno, aprs_s.out.acked ? APRS_OUT_ACKED : APRS_OUT_FAILED);
 		aprs_s.out.active = false;
 		aprs_changed();
 		return;
@@ -691,8 +742,10 @@ void aprs_ax25_service(void)
 		own_to_is(aprs_s.info, n);
 		aprs_s.out.tries++;
 		aprs_s.out.next_ms = aprs_s.now + (MSG_RETRY_MS << (aprs_s.out.tries - 1u));
-		if (!aprs_s.out.want_ack)
+		if (!aprs_s.out.want_ack) {
+			outbox_state(aprs_s.out.to, aprs_s.out.msgno, APRS_OUT_SENT);
 			aprs_s.out.active = false;
+		}
 		aprs_changed();
 	}
 }
@@ -876,10 +929,13 @@ static void message_in(const ax25_frame_t *f, const aprs_parsed_t *p)
 	if (p->ack || p->rej) {
 		if (aprs_s.out.active && strcmp(aprs_s.out.to, from) == 0 && strcmp(aprs_s.out.msgno, p->msgno) == 0) {
 			aprs_s.out.acked = p->ack;
-			if (p->rej)
+			if (p->rej) {
+				outbox_state(from, p->msgno, APRS_OUT_FAILED);
 				aprs_s.out.active = false;
-			else
+			} else {
+				outbox_state(from, p->msgno, APRS_OUT_ACKED);
 				aprs_s.out.next_ms = aprs_s.now;
+			}
 			aprs_changed();
 		}
 		return;
@@ -936,9 +992,27 @@ static void third_party_in(const ax25_frame_t *f)
 
 void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 {
+#if CONFIG_PACKET
+	// The USB TNC has the modem (core/packet/packet_tnc.c): the station on the host is the one on the air, so
+	// every frame goes to it and nothing here answers or acks
+	if (pkt_tnc_rx_frame(frame, n, now_ms)) {
+		return;
+	}
+#endif
 	ax25_frame_t f;
 	aprs_parsed_t p;
 	bool ok = ax25_decode(frame, n, &f) && f.control == AX25_CONTROL_UI && f.pid == AX25_PID_NONE;
+#if CONFIG_PACKET
+	// A connected-mode frame belongs to the packet terminal, not to APRS. Before the lock: the terminal queues its answer
+	// for the next poll instead of transmitting inside this receive path. A UI frame stays APRS's, but the terminal still
+	// notes the station that sent it (its connect list), so pkt_rx_frame sees every frame and answers false for those
+	if (pkt_rx_frame(frame, n, now_ms)) {
+		return;
+	}
+	if (aprs_borrow_hz() != 0) {
+		return;	// the packet terminal has the modem: UI frames here are not APRS
+	}
+#endif
 	LOCK();
 	aprs_s.now = now_ms;
 	if (!ok) {
@@ -982,6 +1056,9 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 static void demod_frame(const uint8_t *frame, size_t n, void *ctx)
 {
 	(void)ctx;
+#if CONFIG_PACKET
+	pkt_rx_format(false);	// an AX.25 frame: the node answers in AX.25
+#endif
 	aprs_rx_frame(frame, n, aprs_s.now);
 }
 
@@ -994,6 +1071,9 @@ void aprs_rx_audio(const int16_t *s, size_t n, uint32_t now_ms)
 			aprs_s.rx_peak = m;
 		}
 	}
+#if CONFIG_PACKET
+	pkt_rx_audio(s, n);	// the terminal's receive diagnostics while packet has the channel
+#endif
 	afsk_demod(&aprs_s.demod, s, n);
 }
 
@@ -1040,12 +1120,12 @@ void aprs_rx_release(void)
 
 uint32_t aprs_rx_freq(void)
 {
-	return aprs_s.cfg.rx_on && aprs_can_receive() ? aprs_cfg_freq(&aprs_s.cfg) : 0u;
+	return aprs_s.cfg.rx_on && aprs_can_receive() ? rf_hz() : 0u;
 }
 
 uint32_t aprs_mute_hz(void)
 {
-	return aprs_s.cfg.mute ? aprs_cfg_freq(&aprs_s.cfg) : 0u;
+	return aprs_s.cfg.mute ? rf_hz() : 0u;
 }
 
 // The receive path: on while receiving FM with the setting on (radio task, outside the lock)
@@ -1053,13 +1133,16 @@ void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 {
 	const hal_afsk_t *h = board.afsk;
 	bool own = rx_by_board();
-	bool want = aprs_s.cfg.rx_on && r->fm_rx && r->rx_hz != 0 && r->rx_hz == aprs_cfg_freq(&aprs_s.cfg) &&
+	bool want = aprs_s.cfg.rx_on && r->fm_rx && r->rx_hz != 0 && r->rx_hz == rf_hz() &&
 		    (own || rx_by_stream());
 	// The wait only after a refusal: an old rx_retry_ms compared 24.8 days later would read as in the future
 	if (want && !aprs_s.rx_running && (!aprs_s.rx_retry_wait || (int32_t)(now_ms - aprs_s.rx_retry_ms) >= 0)) {
 		aprs_s.rx_peak = 0;
 		// A rate over AFSK_RATE_MAX fails the init: counted and retried later, as a refused start
 		bool ok = afsk_demod_init(&aprs_s.demod, own ? h->rx_rate_hz : 8000u, demod_frame, NULL);
+#if CONFIG_PACKET
+		afsk_demod_set_bits(&aprs_s.demod, aprs_bits, NULL);
+#endif
 		if (ok && own) {
 			ok = h->rx_start();
 		} else if (ok) {
@@ -1130,6 +1213,25 @@ bool aprs_rx_listening(void)
 #endif
 }
 
+#if CONFIG_PACKET
+bool aprs_queue_packet_frame(const uint8_t *frame, size_t n)
+{
+	LOCK();
+	bool ok = aprs_s.block == APRS_OK && queue_raw(K_PKT, frame, n);
+	UNLOCK();
+	return ok;
+}
+
+// The same frame, on the air as IL2P: the node's answer to an IL2P caller, or the operator's own format
+bool aprs_queue_packet_frame_il2p(const uint8_t *frame, size_t n)
+{
+	LOCK();
+	bool ok = aprs_s.block == APRS_OK && queue_raw(K_PKT_IL2P, frame, n);
+	UNLOCK();
+	return ok;
+}
+#endif
+
 bool aprs_rf_pending(void)
 {
 	LOCK();
@@ -1137,6 +1239,50 @@ bool aprs_rf_pending(void)
 	UNLOCK();
 	return p;
 }
+
+bool aprs_rf_queued(void)
+{
+	LOCK();
+	bool q = aprs_s.qn > 0;
+	UNLOCK();
+	return q;
+}
+
+#if CONFIG_PACKET
+// The packet station's transmission while the format is IL2P: one frame, built by il2p_tx_build (preamble, sync word,
+// encoded frame, tail). One frame at a time, because a transmission carries one format only and a connected-mode frame
+// goes out on its own anyway
+static bool il2p_take(aprs_rf_job_t *job)
+{
+	uint16_t pre = hdlc_flags_for_ms((uint16_t)(aprs_s.cfg.txdelay * 10u), AFSK_BAUD, MIN_FLAGS);
+	size_t nbits = il2p_tx_build(&aprs_s.q[QUEUE_HDR], q_len(0), aprs_s.tones, sizeof(aprs_s.tones), (uint8_t)pre);
+
+	if (nbits == 0) {
+		queue_drop(1);		// the frame or the tone buffer cannot take it: the sender tries again
+		aprs_s.v.rf_failed++;
+		aprs_changed();
+		return false;
+	}
+	aprs_s.taken = 1;
+	job->hz = rf_hz();
+	job->narrow = aprs_s.cfg.narrow;
+	job->packet = true;
+	job->level = aprs_s.cfg.level;
+	job->tones = aprs_s.tones;
+	job->nbits = (uint16_t)nbits;
+	aprs_s.v.rf_active = true;
+	aprs_changed();
+	return true;
+}
+
+// Every bit the demodulator decides, also given to the IL2P receivers (packet_il2p.c): AX.25's own decoder runs beside
+// them, so a channel with both kinds of station works
+static void aprs_bits(bool mark, uint8_t path, void *ctx)
+{
+	(void)ctx;
+	pkt_il2p_rx_bit(path, mark);
+}
+#endif
 
 bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 {
@@ -1146,9 +1292,17 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 		UNLOCK();
 		return false;
 	}
+#if CONFIG_PACKET
+	if (aprs_s.q[2] == K_PKT_IL2P) {
+		bool ok = il2p_take(job);
+		UNLOCK();
+		return ok;
+	}
+#endif
 	uint16_t flags = hdlc_flags_for_ms((uint16_t)(aprs_s.cfg.txdelay * 10u), AFSK_BAUD, MIN_FLAGS);
 	hdlc_enc_t e;
 	uint8_t n = 0;
+	bool pkt_only = true;
 	for (;;) {
 		hdlc_enc_init(&e, aprs_s.tones, sizeof(aprs_s.tones));
 		bool ok = hdlc_enc_flags(&e, flags);
@@ -1158,10 +1312,18 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 		size_t at = 0;
 		while (ok && n < aprs_s.qn) {
 			hdlc_enc_t keep = e;
+#if CONFIG_PACKET
+			if (aprs_s.q[at + 2] == K_PKT_IL2P) {
+				break;	// an IL2P frame waits for its own transmission
+			}
+#endif
 			uint16_t len = q_len(at);
 			if (!hdlc_enc_frame(&e, &aprs_s.q[at + QUEUE_HDR], len) || !hdlc_enc_flags(&e, TAIL_FLAGS)) {
 				e = keep;
 				break;
+			}
+			if (aprs_s.q[at + 2] != K_PKT) {
+				pkt_only = false;
 			}
 			e.nbits -= 8u * (TAIL_FLAGS - 1u);
 			at += QUEUE_HDR + len;
@@ -1181,8 +1343,9 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 	}
 	hdlc_enc_flags(&e, TAIL_FLAGS - 1u);	// room checked above
 	aprs_s.taken = n;
-	job->hz = aprs_cfg_freq(&aprs_s.cfg);
+	job->hz = rf_hz();
 	job->narrow = aprs_s.cfg.narrow;
+	job->packet = pkt_only;
 	job->level = aprs_s.cfg.level;
 	job->tones = aprs_s.tones;
 	job->nbits = (uint16_t)e.nbits;
@@ -1197,8 +1360,10 @@ void aprs_rf_done(aprs_rf_result_t r, uint32_t now_ms)
 	LOCK();
 	aprs_s.now = now_ms;
 	if (r == APRS_RF_SENT) {
-		queue_drop(aprs_s.taken);
 		aprs_s.v.rf_sent++;
+		if (aprs_s.taken != 0) {
+			queue_drop(aprs_s.taken);
+		}
 	} else {
 		if (r == APRS_RF_BUSY) {
 			aprs_s.v.rf_busy++;
@@ -1206,23 +1371,25 @@ void aprs_rf_done(aprs_rf_result_t r, uint32_t now_ms)
 			aprs_s.v.rf_failed++;
 			aprs_s.v.rf_fail = (uint8_t)r;
 		}
-		// The frames sent keep their places unless out of tries; the rest move up behind them
-		uint8_t keep = 0, i = 0;
-		size_t rd = 0, wr = 0;
-		for (; i < aprs_s.qn; i++) {
-			size_t sz = QUEUE_HDR + q_len(rd);
-			bool stay = i >= aprs_s.taken || ++aprs_s.q[rd + 3u] < RF_TRIES;
-			if (stay) {
-				memmove(&aprs_s.q[wr], &aprs_s.q[rd], sz);
-				wr += sz;
-				keep++;
+		if (aprs_s.taken != 0) {	// taken == 0: the queue moved to the packet terminal meanwhile
+			// The frames sent keep their places unless out of tries; the rest move up behind them
+			uint8_t keep = 0, i = 0;
+			size_t rd = 0, wr = 0;
+			for (; i < aprs_s.qn; i++) {
+				size_t sz = QUEUE_HDR + q_len(rd);
+				bool stay = i >= aprs_s.taken || ++aprs_s.q[rd + 3u] < RF_TRIES;
+				if (stay) {
+					memmove(&aprs_s.q[wr], &aprs_s.q[rd], sz);
+					wr += sz;
+					keep++;
+				}
+				rd += sz;
 			}
-			rd += sz;
+			aprs_s.q_used = (uint16_t)wr;
+			aprs_s.qn = keep;
+			aprs_s.rf_next_ms = now_ms + RF_RETRY_MS;
+			aprs_s.rf_wait = true;
 		}
-		aprs_s.q_used = (uint16_t)wr;
-		aprs_s.qn = keep;
-		aprs_s.rf_next_ms = now_ms + RF_RETRY_MS;
-		aprs_s.rf_wait = true;
 	}
 	aprs_s.taken = 0;
 	aprs_s.v.rf_active = false;
@@ -1306,9 +1473,12 @@ bool aprs_send_message_opts(const char *to, const char *text, uint8_t flags)
 		xl += cn;
 	}
 	LOCK();
-	if (rf_block() != APRS_OK) {
+	if (aprs_borrow_hz() != 0 || rf_block() != APRS_OK) {
 		UNLOCK();
 		return false;
+	}
+	if (aprs_s.out.active) {	// replaced before its ack or its last try
+		outbox_state(aprs_s.out.to, aprs_s.out.msgno, APRS_OUT_FAILED);
 	}
 	memset(&aprs_s.out, 0, sizeof(aprs_s.out));
 	aprs_s.out.active = true;
@@ -1330,6 +1500,7 @@ bool aprs_send_message_opts(const char *to, const char *text, uint8_t flags)
 		aprs_s.out.msgno[k] = '\0';
 	}
 	aprs_s.out.next_ms = aprs_s.now;
+	outbox_push(aprs_s.out.to, aprs_s.out.text, aprs_s.out.msgno);
 	aprs_changed();
 	UNLOCK();
 	return true;
@@ -1420,7 +1591,103 @@ bool aprs_msg_delete(uint8_t i)
 	UNLOCK();
 	return ok;
 }
+
+bool aprs_msg_delete_match(const char *from, const char *text, uint32_t ms)
+{
+	if (from == NULL || text == NULL) {
+		return false;
+	}
+	LOCK();
+	for (uint8_t i = 0; i < aprs_s.nmsg; i++) {
+		if (aprs_s.msgs[i].ms == ms && strcmp(aprs_s.msgs[i].from, from) == 0 &&
+		    strcmp(aprs_s.msgs[i].text, text) == 0) {
+			memmove(&aprs_s.msgs[i], &aprs_s.msgs[i + 1u], (aprs_s.nmsg - i - 1u) * sizeof aprs_s.msgs[0]);
+			aprs_s.nmsg--;
+			aprs_changed();
+			UNLOCK();
+			return true;
+		}
+	}
+	UNLOCK();
+	return false;
+}
 #endif
+
+uint8_t aprs_outbox_count(void)
+{
+	LOCK();
+	uint8_t n = aprs_s.nout;
+	UNLOCK();
+	return n;
+}
+
+bool aprs_outbox_get(uint8_t i, aprs_outbox_t *out)
+{
+	LOCK();
+	bool ok = i < aprs_s.nout;
+	if (ok) {
+		*out = aprs_s.outbox[i];
+	}
+	UNLOCK();
+	return ok;
+}
+
+// Lock held: this entry is the one being transmitted
+static bool outbox_active_is(const aprs_outbox_t *m)
+{
+	return aprs_s.out.active && strcmp(aprs_s.out.to, m->to) == 0 && strcmp(aprs_s.out.msgno, m->msgno) == 0 &&
+	       strcmp(aprs_s.out.text, m->text) == 0;
+}
+
+bool aprs_outbox_delete(uint8_t i)
+{
+	LOCK();
+	bool ok = i < aprs_s.nout;
+	if (ok) {
+		if (outbox_active_is(&aprs_s.outbox[i])) {
+			aprs_s.out.active = false;	// deleting the pending message stops its retries
+		}
+		memmove(&aprs_s.outbox[i], &aprs_s.outbox[i + 1u], (size_t)(aprs_s.nout - i - 1u) * sizeof aprs_s.outbox[0]);
+		aprs_s.nout--;
+		aprs_changed();
+	}
+	UNLOCK();
+	return ok;
+}
+
+bool aprs_outbox_delete_match(const char *to, const char *text, const char *msgno)
+{
+	if (to == NULL || text == NULL || msgno == NULL) {
+		return false;
+	}
+	LOCK();
+	for (uint8_t i = 0; i < aprs_s.nout; i++) {
+		if (strcmp(aprs_s.outbox[i].to, to) == 0 && strcmp(aprs_s.outbox[i].text, text) == 0 &&
+		    strcmp(aprs_s.outbox[i].msgno, msgno) == 0) {
+			if (outbox_active_is(&aprs_s.outbox[i])) {
+				aprs_s.out.active = false;
+			}
+			memmove(&aprs_s.outbox[i], &aprs_s.outbox[i + 1u], (size_t)(aprs_s.nout - i - 1u) * sizeof aprs_s.outbox[0]);
+			aprs_s.nout--;
+			aprs_changed();
+			UNLOCK();
+			return true;
+		}
+	}
+	UNLOCK();
+	return false;
+}
+
+void aprs_outbox_clear(void)
+{
+	LOCK();
+	if (aprs_s.nout != 0 || aprs_s.out.active) {
+		aprs_s.nout = 0;
+		aprs_s.out.active = false;	// clearing the box cancels the message being sent
+		aprs_changed();
+	}
+	UNLOCK();
+}
 
 // --- Host link and GPS ---
 

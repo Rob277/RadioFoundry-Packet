@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // Inside the APRS engine: what aprs.c (the engine: settings, beacon triggers, the view) and aprs_ax25.c (everything
 // AX.25: frames, AFSK jobs, messages, KISS, receive; CONFIG_APRS_AFSK) share. One state block, aprs_s: the radio task
 // changes it in aprs_tick / aprs_rf_* / aprs_rx_*, other tasks through the any-task calls; every access is under
@@ -62,6 +63,8 @@ typedef struct {
 		bool acked;
 		bool want_ack;
 	} out;
+	aprs_outbox_t outbox[APRS_OUTBOX];
+	uint8_t nout;
 	uint16_t msg_seq;
 	uint8_t ring[OUT_RING];		// frames for the host, each a 16-bit length, the type byte and the data
 	uint16_t r_head, r_len;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // APRS on the debug link (docs/spec/debuglink.md 3.16, docs/spec/aprs.md 13): the "aprs" view section and the APRS
 // command (send now, status, message, a RAM-only test callsign, configuration fields, NMEA injection). Built without
 // CONFIG_APRS: "aprs.built=0" and the command answers unavailable. The position settings' fields and the NMEA
@@ -14,7 +15,9 @@
 #include "aprs/aprs.h"
 #include "board.h"
 #include "aprs/aprs_beacon.h"
-
+#if CONFIG_PACKET
+#include "packet/packet.h"
+#endif
 static const char *word(uint8_t v, const char *const *names, uint8_t n)
 {
 	return v < n ? names[v] : "?";
@@ -92,6 +95,31 @@ void debuglink_view_aprs(uint8_t part, dl_text_t *t)
 		dl_text_kv_str(t, "aprs.msg_from", m.from);
 		dl_text_kv_str(t, "aprs.msg_text", m.text);
 	}
+#endif
+#if CONFIG_PACKET
+	pkt_status_t ps;
+	pkt_get_status(&ps);
+	dl_text(t, "pkt.enabled=%u\npkt.state=%u\npkt.node=%u\n", ps.enabled, ps.state, ps.node_active);
+	{
+		const int16_t *rb;
+		uint32_t rp;
+		pkt_rx_rec(&rb, &rp);
+		dl_text(t, "pkt.rec_addr=%u\npkt.rec_pos=%u\n", (unsigned)(uintptr_t)rb, (unsigned)rp);
+	}
+	{
+		uint32_t f, s, d;
+		pkt_il2p_stats(&f, &s, &d);
+		dl_text(t, "pkt.il2p=%u\npkt.il2p_frames=%u\npkt.il2p_syncs=%u\npkt.il2p_drops=%u\n",
+			pkt_il2p(), (unsigned)f, (unsigned)s, (unsigned)d);
+	}
+	{
+		uint8_t rz;
+		uint16_t hv;
+		pkt_il2p_last_info(&rz, &hv);
+		dl_text(t, "pkt.il2p_reason=%u\npkt.il2p_have=%u\n", (unsigned)rz, (unsigned)hv);
+	}
+	dl_text(t, "pkt.rx_frames=%u\npkt.tx_frames=%u\npkt.connects=%u\npkt.retries=%u\n",
+		(unsigned)ps.rx_frames, (unsigned)ps.tx_frames, (unsigned)ps.connects, (unsigned)ps.retries);
 #endif
 }
 

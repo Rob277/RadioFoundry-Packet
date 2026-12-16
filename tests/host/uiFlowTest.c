@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // The automated UI checks of docs/ux/usability-tests.md 2, in the host simulator:
 // - press budgets: each task flow of docs/ux/task-flows.md as a script on the reference key maps, at most its budget
 //   (impossible on a key map that should have it = failure);
@@ -152,7 +153,7 @@ static const flow_t flows[] = {
 	// YSF: the power, the DG-ID heard and our radio ID in the chips, the DG-ID PTT sends on the talk line; a call names
 	// its caller by callsign
 	{ "YSF channel shows its mode", "dlmode:ysf", "", "mode=ysf screen=home shows=YSF shows=TX_DG_00_DN shows=RX_DG_00 hides=K7Q2Z hides=No_tone hides=SQ5", 0, false },
-	{ "YSF home: a call", "dlmode:ysf", "ysfrx:N1ABC,12", "screen=home shows=DN:_N1ABC hides=DG-ID_12", 0, false },
+	{ "YSF home: a call", "dlmode:ysf", "ysfrx:N1ABC,12", "screen=home shows=DN:_N1ABC shows=RX_DG_12 hides=DG-ID_12", 0, false },
 	{ "YSF home: a call with a position", "dlmode:ysf", "ysfrx:N1ABC,12 ysfgps:12300,45", "screen=home shows=N1ABC shows=12.3_km", 0, false },
 	{ "YSF home: after a call with a position", "dlmode:ysf", "ysfrx:N1ABC,12 ysfgps:12300,45 ysfend", "screen=home shows=N1ABC hides=DG-ID", 0, false },
 	{ "YSF home: another DG-ID's position isn't shown", "dlmode:ysf", "ysfrx:N1ABC,12,o ysfgps:12300,45", "screen=home hides=12.3_km", 0, false },
@@ -179,6 +180,10 @@ static const flow_t flows[] = {
 	// Rooms (ysf.md 9): tile 3 on YSF opens it; the node's status, a typed room ID connected, the room list
 	{ "Q YSF: tile 3 is Rooms", "dlmode:ysf", "quick 3", "screen=rooms shows=Refresh shows=Node hides=DG-ID", 2, false },
 	{ "T YSF: 0 in Tools is Rooms", "dlmode:ysf", "ok 6 0", "screen=rooms shows=Node", 3, false },
+#if CONFIG_ZONE_SHARE
+	{ "T YSF: Rooms is 0 again after a zone offer ends", "zoneoffer:9991234 zoneexpire dlmode:ysf", "ok 6 0",
+	  "screen=rooms shows=Node", 3, false },
+#endif
 	{ "H YSF: # on Home is Rooms", "dlmode:ysf", "ctx", "screen=rooms shows=Node", 1, false },
 	// The DG-IDs: quick settings tile 8 (Width's place) sends; tile 2 (the squelch's, which doesn't gate YSF) hears
 	// (00: every DG-ID, so a gateway's answer on another one still plays); a channel's for now. Tiles 5 and 6 are
@@ -424,8 +429,8 @@ static const flow_t flows[] = {
 	{ "zone offer banner hidden with Back", "zoneoffer:9991234", "back", "banner=none screen=home", 1, false },
 	{ "zone offer banner goes with the offer", "zoneoffer:9991234 wait:5000", "zoneexpire", "banner=none", 0, false },
 	{ "zone offer banner hidden with Back on a menu", "zoneoffer:9991234 ok", "back", "banner=none screen=hub", 1, false },
-	{ "zone offer banner goes when Tools opens the offer", "zoneoffer:9991234", "ok 6 0", "banner=none shows=Import", 3,
-	  false },
+	{ "zone offer key 0 in Tools opens the offer", "zoneoffer:9991234", "ok 6 0",
+	  "banner=none shows=Import", 3, false },
 	// Trunked channels whose system isn't set up here: dimmed in the preview, said after the import (and in the offer's
 	// text, where the screen has room for it)
 	{ "zone offer preview marks a trunked channel", "zoneoffer:9991234 ctx 2", "up", "shows=ystem", 1, false },
@@ -1212,35 +1217,41 @@ static const flow_t flows[] = {
 	  "screen=home shows=TX_APRS shows=SENDING hides=144.390 hides=0:00 hides=left_of", 0, false },
 	{ "A APRS RF returns to the channel", "aprstx", "aprsend",
 	  "screen=home hides=TX_APRS hides=SENDING", 0, false },
+	{ "A packet RF keeps Home with a TX PCKT pill", "", "packettx",
+	  "screen=home shows=TX_PCKT hides=TX_APRS shows=SENDING", 0, false },
+	{ "A packet RF returns to the channel", "packettx", "aprsend",
+	  "screen=home hides=TX_PCKT hides=SENDING", 0, false },
 	{ "A send position now", "", "ok 6 8 1", "aprs_sent=1 toast=Sending_position", 4, false },
 	{ "A send without a callsign", "aprs:nocall", "ok 6 8 1", "aprs_sent=0 toast=Set_your_callsign", 4, false },
-	{ "A beacons on", "", "ok 6 8 2", "aprs_auto=1 toast=Beacons_on", 4, false },
-	{ "A beacons off again", "ok 6 8 2", "2", "aprs_auto=0 toast=Beacons_off", 1, false },
-	{ "A next region", "", "ok 6 8 3", "aprs_region=1", 4, false },
+	{ "A APRS menu message opens its composer", "", "ok 6 8 2", "screen=compose shows=To_callsign", 4, false },
+	{ "A APRS menu message needs our callsign", "aprs:nocall ok 6 8", "2", "toast=Set_your_callsign", 1, false },
+	{ "A beacons on", "", "ok 6 8 3", "aprs_auto=1 toast=Beacons_on", 4, false },
+	{ "A beacons off again", "ok 6 8 3", "3", "aprs_auto=0 toast=Beacons_off", 1, false },
+	{ "A next region", "", "ok 6 8 4", "aprs_region=1", 4, false },
 	// Custom: the step after the last region opens a frequency entry on the row; the region stays until OK
-	{ "A custom opens a frequency entry", "ok 6 8 3 3 3 3 3", "3", "aprs_region=5 hides=China shows=OK_set", 1, false },
-	{ "A custom frequency typed", "ok 6 8 3 3 3 3 3 3", "1 4 5 5 7 ok",
+	{ "A custom opens a frequency entry", "ok 6 8 4 4 4 4 4", "4", "aprs_region=5 hides=China shows=OK_set", 1, false },
+	{ "A custom frequency typed", "ok 6 8 4 4 4 4 4 4", "1 4 5 5 7 ok",
 	  "aprs_region=6 aprs_freq=145570000 shows=145.570", 6, false },
-	{ "A custom entry takes back a digit", "ok 6 8 3 3 3 3 3 3", "1 4 5 5 8 back 7 ok", "aprs_freq=145570000", 8, false },
-	{ "A custom entry needs the MHz digits", "ok 6 8 3 3 3 3 3 3", "1 4 ok", "aprs_region=5 toast=Type_at_least", 3, false },
-	{ "A custom entry, nothing typed, none set", "ok 6 8 3 3 3 3 3 3", "ok", "aprs_region=0", 1, false },
-	{ "A custom entry, nothing typed, keeps the set one", "aprs:custom ok 6 8 3 3 3 3 3 3", "ok",
+	{ "A custom entry takes back a digit", "ok 6 8 4 4 4 4 4 4", "1 4 5 5 8 back 7 ok", "aprs_freq=145570000", 8, false },
+	{ "A custom entry needs the MHz digits", "ok 6 8 4 4 4 4 4 4", "1 4 ok", "aprs_region=5 toast=Type_at_least", 3, false },
+	{ "A custom entry, nothing typed, none set", "ok 6 8 4 4 4 4 4 4", "ok", "aprs_region=0", 1, false },
+	{ "A custom entry, nothing typed, keeps the set one", "aprs:custom ok 6 8 4 4 4 4 4 4", "ok",
 	  "aprs_region=6 aprs_freq=144930000", 1, false },
-	{ "A custom entry: Back leaves it", "ok 6 8 3 3 3 3 3 3", "1 back back", "aprs_region=5 screen=aprs", 3, false },
-	{ "A custom entry: Down leaves it", "ok 6 8 3 3 3 3 3 3", "1 4 down", "aprs_region=5 screen=aprs", 3, false },
-	{ "A custom entry shows its hint", "ok 6 8 3 3 3 3 3", "3", "shows=OK_set", 1, false },
-	{ "A custom entry keeps its digits over quick settings", "ok 6 8 3 3 3 3 3 3 1 4", "quick back 5 5 7 ok",
+	{ "A custom entry: Back leaves it", "ok 6 8 4 4 4 4 4 4", "1 back back", "aprs_region=5 screen=aprs", 3, false },
+	{ "A custom entry: Down leaves it", "ok 6 8 4 4 4 4 4 4", "1 4 down", "aprs_region=5 screen=aprs", 3, false },
+	{ "A custom entry shows its hint", "ok 6 8 4 4 4 4 4", "4", "shows=OK_set", 1, false },
+	{ "A custom entry keeps its digits over quick settings", "ok 6 8 4 4 4 4 4 4 1 4", "quick back 5 5 7 ok",
 	  "aprs_region=6 aprs_freq=145570000", 6, false },
-	{ "A custom: the next step wraps", "aprs:custom ok 6 8 3 3 3 3 3 3 ok", "3", "aprs_region=0", 1, false },
-	{ "A power as the channel", "ok 6 8", "down down down", "shows=As_channel aprs_power=0", 3, false },
-	{ "A power of its own", "", "ok 6 8 4", "aprs_power=1", 4, false },
-	{ "A path shows the default", "ok 6 8", "down down down down", "shows=WIDE1-1,WIDE2-1 aprs_path=2", 4, false },
-	{ "A path: the next choice", "", "ok 6 8 5", "aprs_path=3 shows=WIDE2-1", 4, false },
-	{ "A path: WIDE2-2 then none", "ok 6 8 5 5", "5", "aprs_path=0 shows=None", 1, false },
-	{ "A path wraps to WIDE1-1", "ok 6 8 5 5 5", "5", "aprs_path=1", 1, false },
-	{ "A interval", "", "ok 6 8 6", "aprs_interval=60", 4, false },
-	{ "A SmartBeaconing", "", "ok 6 8 7", "aprs_smart=1", 4, false },
-	{ "A send via DMR", "", "ok 6 8 8", "aprs_via=1", 4, false },
+	{ "A custom: the next step wraps", "aprs:custom ok 6 8 4 4 4 4 4 4 ok", "4", "aprs_region=0", 1, false },
+	{ "A power as the channel", "ok 6 8", "down down down down", "shows=As_channel aprs_power=0", 4, false },
+	{ "A power of its own", "", "ok 6 8 5", "aprs_power=1", 4, false },
+	{ "A path shows the default", "ok 6 8", "down down down down down", "shows=WIDE1-1,WIDE2-1 aprs_path=2", 5, false },
+	{ "A path: the next choice", "", "ok 6 8 6", "aprs_path=3 shows=WIDE2-1", 4, false },
+	{ "A path: WIDE2-2 then none", "ok 6 8 6 6", "6", "aprs_path=0 shows=None", 1, false },
+	{ "A path wraps to WIDE1-1", "ok 6 8 6 6 6", "6", "aprs_path=1", 1, false },
+	{ "A interval", "", "ok 6 8 7", "aprs_interval=60", 4, false },
+	{ "A SmartBeaconing", "", "ok 6 8 8", "aprs_smart=1", 4, false },
+	{ "A send via DMR", "", "ok 6 8 9", "aprs_via=1", 4, false },
 	// Settings > Location: what every position report sends (the position service; ui_position.c). The page opens on
 	// Answer GPS requests (no GPS here: the rows above are dimmed); the position rows follow it
 	{ "L position source", "ok 7 5 down", "ok", "pos_source=1 shows=GPS", 1, false },
@@ -1268,17 +1279,31 @@ static const flow_t flows[] = {
 	{ "G GPS signal page", "ok 6 2", "3", "shows=9_of_14_in_the_fix", 1, false },
 	{ "G GPS grid page", "ok 6 2", "4", "shows=FN42li", 1, false },
 	{ "G GPS pages wrap", "ok 6 2", "up down", "shows=Status", 2, false },
-	{ "A KISS on USB", "ok 6 8", "up up up up ok", "aprs_kiss=1", 5, false },
+	{ "A KISS on USB", "ok 6 8", "up up up up up up ok", "aprs_kiss=1", 7, false },
 	// SSID: the last row (set once); OK steps up and wraps, a long OK steps back
 	{ "A SSID shows the default", "ok 6 8", "up", "focus=SSID shows=7 aprs_ssid=7", 1, false },
 	{ "A SSID: the next one", "ok 6 8 up", "ok ok", "aprs_ssid=9 shows=9", 2, false },
 	{ "A SSID: long OK steps back", "ok 6 8 up", "long:ok", "aprs_ssid=6", 1, false },
 	{ "A SSID wraps 15 to 0", "ok 6 8 up ok ok ok ok ok ok ok ok", "ok", "aprs_ssid=0", 1, false },
-	{ "A stations heard", "", "ok 6 8 up up up ok", "screen=aprs-heard count=2", 7, false },
-	{ "A station message survives a newer packet", "ok 6 8 up up up ok ok aprs:reorder", "ok",
+	{ "A stations heard", "", "ok 6 8 up up up up up ok", "screen=aprs-heard count=2", 9, false },
+	{ "A station message survives a newer packet", "ok 6 8 up up up up up ok ok aprs:reorder", "ok",
 	  "screen=compose shows=Q4WABC-15", 1, false },
-	{ "A station opens its Message action", "ok 6 8 up up up ok", "ok", "screen=aprs-station shows=Message", 1, false },
-	{ "A station Message fills its callsign", "ok 6 8 up up up ok ok", "ok", "screen=compose shows=Q4WABC-15", 1, false },
+	{ "A station opens its Message action", "ok 6 8 up up up up up ok", "ok", "screen=aprs-station shows=Message", 1, false },
+	{ "A station Message fills its callsign", "ok 6 8 up up up up up ok ok", "ok", "screen=compose shows=Q4WABC-15", 1, false },
+	{ "A APRS inbox opens the received messages", "aprs:message ok 6 8 up up up ok", "",
+	  "screen=aprs-inbox shows=Q4WAB-9 shows=Hello_APRS", 0, false },
+	{ "A APRS inbox message opens in the message screen", "aprs:message ok 6 8 up up up ok", "ok",
+	  "screen=message shows=Hello_APRS", 1, false },
+	{ "A APRS inbox message deletes with a hold", "aprs:message ok 6 8 up up up ok", "long:ok",
+	  "screen=aprs-inbox count=0 toast=Deleted", 1, false },
+	{ "A APRS inbox message replies over APRS", "aprs:message ok 6 8 up up up ok ok", "ok",
+	  "sent=1 aprs_to=Q4WAB-9 text=OK", 1, false },
+	{ "A APRS outbox opens the sent messages", "aprs:sent ok 6 8 up up ok", "",
+	  "screen=aprs-outbox shows=Q4WXYZ-9 shows=Delivered", 0, false },
+	{ "A APRS outbox message opens its read page", "aprs:sent ok 6 8 up up ok", "ok",
+	  "screen=aprs-out-message shows=To_Q4WXYZ-9 shows=Hello_outbox", 1, false },
+	{ "A APRS outbox message deletes with a hold", "aprs:sent ok 6 8 up up ok", "long:ok",
+	  "screen=aprs-outbox count=0 toast=Deleted", 1, false },
 	{ "A new APRS message appears independently of DMR format", "", "ok 2", "shows=New_APRS_message", 2, false },
 	{ "A new APRS message opens its composer", "ok 2", "ok", "screen=compose shows=To_callsign", 1, false },
 	{ "A new APRS message needs our callsign", "aprs:nocall ok 2", "", "hides=New_APRS_message", 0, false },
@@ -2201,7 +2226,7 @@ static void heard_checks(void)
 	for (int g = 0; g < sim_geom_count; g++) {
 		for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
 			sim_reset(&sim_geoms[g], SIM_MAP_K);
-			snprintf(buf, sizeof buf, "%sok 6 8 up up up ok expect:screen=aprs-heard expect:shows=Q4WABC-15 "
+			snprintf(buf, sizeof buf, "%sok 6 8 up up up up up ok expect:screen=aprs-heard expect:shows=Q4WABC-15 "
 				 "expect:shows=QJ4XYZ expect:%s=14.5_km_NE", cases[i].setup,
 				 cases[i].range ? "shows" : "hides");
 			if (!sim_run(buf, err, sizeof err)) {
@@ -2213,7 +2238,7 @@ static void heard_checks(void)
 	// Packets without a position since the last one: the row's age is the position's (10 min), not the last
 	// packet's (1 min), so it says how old the range is
 	sim_reset(&sim_geoms[0], SIM_MAP_K);
-	if (!sim_run("wait:600000 ok 6 8 up up up ok expect:shows=14.5_km_NE expect:shows=10m expect:hides=1m", err,
+	if (!sim_run("wait:600000 ok 6 8 up up up up up ok expect:shows=14.5_km_NE expect:shows=10m expect:hides=1m", err,
 		     sizeof err)) {
 		printf("FAIL stations heard position age [%s]: %s\n", sim_geoms[0].name, err);
 		fails++;
@@ -2221,7 +2246,7 @@ static void heard_checks(void)
 	// BVA on the row's width: a display too narrow for the call, the range and the age gives up the range, never
 	// the call (96 px: under 20 cells, the call and the range alone are 20)
 	sim_reset(sim_geom_find("96x64m"), SIM_MAP_K);
-	if (!sim_run("ok 6 8 up up up ok expect:screen=aprs-heard expect:shows=Q4WABC-15 expect:hides=km", err, sizeof err)) {
+	if (!sim_run("ok 6 8 up up up up up ok expect:screen=aprs-heard expect:shows=Q4WABC-15 expect:hides=km", err, sizeof err)) {
 		printf("FAIL stations heard narrow [96x64m]: %s\n", err);
 		fails++;
 	}
@@ -2231,33 +2256,33 @@ static void heard_checks(void)
 static void station_checks(void)
 {
 	static const struct { const char *name, *script; } cases[] = {
-		{ "position", "wait:600000 ok 6 8 up up up ok ok expect:screen=aprs-station expect:count=10 "
+		{ "position", "wait:600000 ok 6 8 up up up up up ok ok expect:screen=aprs-station expect:count=10 "
 		  "down expect:shows=14.5_km_NE down expect:shows=1m down expect:shows=Direct "
 		  "down expect:shows=10m down expect:shows=19_km/h down expect:shows=40 "
 		  "down expect:shows=/> down expect:shows=On_the_road down expect:focus=Packets expect:shows=3 "
 		  "ok expect:screen=aprs-station" },
-		{ "no local position", "aprs:nopos ok 6 8 up up up ok ok expect:count=8 down expect:shows=Heard" },
-		{ "no speed", "aprs:nospeed ok 6 8 up up up ok ok expect:count=7 down down down down expect:shows=/>" },
-		{ "no station position", "ok 6 8 up up up ok down ok expect:count=5 down down "
+		{ "no local position", "aprs:nopos ok 6 8 up up up up up ok ok expect:count=8 down expect:shows=Heard" },
+		{ "no speed", "aprs:nospeed ok 6 8 up up up up up ok ok expect:count=7 down down down down expect:shows=/>" },
+		{ "no station position", "ok 6 8 up up up up up ok down ok expect:count=5 down down "
 		  "expect:shows=Via_digipeater down expect:shows=At_home down expect:shows=Packets" },
-		{ "speed unknown", "aprs:speedunknown ok 6 8 up up up ok ok expect:count=8 "
+		{ "speed unknown", "aprs:speedunknown ok 6 8 up up up up up ok ok expect:count=8 "
 		  "down down down down expect:focus=Course expect:shows=40 expect:hides=Speed" },
-		{ "course unknown", "aprs:courseunknown ok 6 8 up up up ok ok expect:count=8 "
+		{ "course unknown", "aprs:courseunknown ok 6 8 up up up up up ok ok expect:count=8 "
 		  "down down down down expect:focus=Speed expect:shows=19_km/h down expect:focus=Symbol" },
-		{ "known zero motion", "aprs:zero ok 6 8 up up up ok ok expect:count=9 "
+		{ "known zero motion", "aprs:zero ok 6 8 up up up up up ok ok expect:count=9 "
 		  "down down down down expect:focus=Speed expect:shows=0_km/h down expect:focus=Course expect:shows=0" },
-		{ "equal ages", "wait:600000 aprs:sameage ok 6 8 up up up ok ok expect:count=9 "
+		{ "equal ages", "wait:600000 aprs:sameage ok 6 8 up up up up up ok ok expect:count=9 "
 		  "down down expect:focus=Heard expect:shows=1m down expect:focus=Direct down expect:focus=Speed" },
-		{ "position lost while open", "wait:600000 ok 6 8 up up up ok ok aprs:stationnopos down "
+		{ "position lost while open", "wait:600000 ok 6 8 up up up up up ok ok aprs:stationnopos down "
 		  "expect:count=6 expect:shows=Q4WABC-15 expect:focus=Heard expect:hides=km "
 		  "down expect:focus=Direct down expect:focus=Symbol" },
-		{ "empty text and symbol", "aprs:emptytext ok 6 8 up up up ok ok expect:count=7 "
+		{ "empty text and symbol", "aprs:emptytext ok 6 8 up up up up up ok ok expect:count=7 "
 		  "up expect:focus=Packets up expect:focus=Course" },
-		{ "retained text", "aprs:longtext ok 6 8 up up up ok ok up up "
+		{ "retained text", "aprs:longtext ok 6 8 up up up up up ok ok up up "
 		  "expect:focus=12345678901234567890123" },
-		{ "reordered detail", "ok 6 8 up up up ok ok aprs:reorder down expect:count=9 "
+		{ "reordered detail", "ok 6 8 up up up up up ok ok aprs:reorder down expect:count=9 "
 		  "expect:shows=Q4WABC-15 expect:shows=14.5_km_NE up ok expect:screen=compose expect:shows=Q4WABC-15" },
-		{ "evicted", "ok 6 8 up up up ok ok aprs:evict down expect:count=2 expect:shows=No_longer_in_list "
+		{ "evicted", "ok 6 8 up up up up up ok ok aprs:evict down expect:count=2 expect:shows=No_longer_in_list "
 		  "up ok expect:screen=compose expect:shows=Q4WABC-15" },
 	};
 	char err[300];
@@ -2323,6 +2348,13 @@ static void no_battery_checks(void)
 		{ "strip", "nobattery", "hides=%" },
 		{ "no warning", "nobattery battery:14", "banner=none" },
 		{ "Tools keep their numbers", "nobattery ok 6 7", "screen=diag" },
+#if CONFIG_YSF
+		{ "Tools: Rooms is 0", "nobattery dlmode:ysf ok 6 0", "screen=rooms" },
+#endif
+#if CONFIG_ZONE_SHARE
+		{ "Tools: Zone Offer is 0 while it waits", "nobattery zoneoffer:9991234 ok 6 0",
+		  "banner=none shows=Import" },
+#endif
 		// The board's hardware version warning: shown on the diagnostics page, and only when the board raises it
 		{ "Diagnostics: no version warning", "ok 6 7", "screen=diag hides=This_firmware" },
 		{ "Diagnostics: version warning", "variant ok 6 7", "screen=diag shows=This_firmware" },

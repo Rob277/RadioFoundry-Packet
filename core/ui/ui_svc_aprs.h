@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // The UI's way into the APRS engine (core/aprs/aprs.h): ui_svc_aprs.c with CONFIG_APRS, weak stand-ins in ui_aprs.c
 // otherwise (and in the UI simulator).
 #ifndef UI_SVC_APRS_H
@@ -17,7 +18,11 @@ bool ui_svc_aprs_send_now(void);
 bool ui_svc_aprs_send_message(const char *to, const char *text, uint8_t flags);
 uint8_t ui_svc_aprs_msg_count(void);
 bool ui_svc_aprs_msg(uint8_t i, aprs_msg_t *out, bool read);
-bool ui_svc_aprs_msg_delete(uint8_t i);
+bool ui_svc_aprs_msg_delete_match(const char *from, const char *text, uint32_t ms);
+uint8_t ui_svc_aprs_outbox_count(void);
+bool ui_svc_aprs_outbox(uint8_t i, aprs_outbox_t *out);
+bool ui_svc_aprs_outbox_delete_match(const char *to, const char *text, const char *msgno);
+void ui_svc_aprs_outbox_clear(void);
 uint8_t ui_svc_aprs_station_count(void);
 bool ui_svc_aprs_station(uint8_t i, aprs_station_t *out);
 bool ui_svc_aprs_station_find(const char *call, aprs_station_t *out);

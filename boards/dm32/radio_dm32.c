@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // DM-32UV radio: FD6818 RF transceiver (bit-banged), the HR_C7000 baseband for FM and DMR, LNA / PA selects and the
 // PA drive on DAC channel B (docs/spec/hardware-dm32.md 3.8, 8, 9, 11.3; modem-hrc7000.md 4, 5.1, 8).
 //
@@ -982,7 +983,7 @@ uint8_t dm32_amp_users(void)
 // after a transmission finds the gate closed
 static void rx_gate(void)
 {
-	if (rf_b && mode == RADIO_MODE_FM) {
+	if (mode == RADIO_MODE_FM) {	// either RF section: the gate is the chip's, and APRS needs it open
 		bool open = !transmitting && (rx_audio || aprs_listen);
 		fd6818_write(&fd, FD_REG_RX_GATE, open ? FD_RX_GATE_OPEN : FD_RX_GATE_CLOSED);
 	}

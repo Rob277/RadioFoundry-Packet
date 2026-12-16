@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2026 Rob277
 # Copyright (c) 2026 Open25-DM32 Authors
 ## Host unit tests for the hardware independent parts of the firmware
 ##
@@ -287,6 +288,22 @@ APRSLIB := $(CORE)/aprs/ax25.c $(CORE)/aprs/hdlc.c $(CORE)/aprs/afsk.c $(CORE)/a
 aprsTest: aprsTest.c $(APRSLIB) $(NMEALIB) $(wildcard $(CORE)/aprs/*.h)
 	$(CC) $(CFLAGS) -o $@ aprsTest.c $(APRSLIB) $(NMEALIB) -lm
 
+# The packet terminal's connected-mode engine (core/packet): connect, a window of I frames, a retransmit, a
+# receive and a disconnect, with the far station played by the test
+TESTS   += packetTest
+packetTest: packetTest.c $(CORE)/packet/packet.c $(wildcard $(CORE)/packet/*.h) $(CORE)/aprs/ax25.c $(CORE)/aprs/hdlc.c
+	$(CC) $(CFLAGS) -DCONFIG_PACKET=1 -o $@ packetTest.c $(CORE)/packet/packet.c $(CORE)/aprs/ax25.c $(CORE)/aprs/hdlc.c
+
+# The IL2P modem path without a radio: the tone builder through the AFSK modulator and the demodulator into the
+# receivers, which is where a packet that cannot arrive would show itself
+TESTS   += il2pLoopTest
+il2pLoopTest: il2pLoopTest.c $(CORE)/packet/il2p.c $(CORE)/packet/il2p_rx.c $(CORE)/packet/il2p_tx.c \
+	$(CORE)/packet/packet.c $(CORE)/packet/packet_il2p.c \
+	$(CORE)/aprs/afsk.c $(CORE)/aprs/hdlc.c $(CORE)/aprs/ax25.c $(wildcard $(CORE)/packet/*.h)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -DCONFIG_PACKET=1 -o $@ il2pLoopTest.c $(CORE)/packet/il2p.c $(CORE)/packet/il2p_rx.c \
+	$(CORE)/packet/il2p_tx.c $(CORE)/packet/packet.c $(CORE)/packet/packet_il2p.c \
+	$(CORE)/aprs/afsk.c $(CORE)/aprs/hdlc.c $(CORE)/aprs/ax25.c
+
 run: $(TESTS)
 	./spkAuxTest
 	./spkAuxTestMux
@@ -331,6 +348,8 @@ run: $(TESTS)
 	./ipGatewayTestAir440
 	./sfrTest
 	./aprsTest
+	./packetTest
+	./il2pLoopTest
 	$(PYTHON) satelliteTleTest.py
 ifneq ($(TSHARK),)
 	@# Independent check of the frames the gateway sent: no malformed packets or bad checksums
@@ -965,6 +984,21 @@ uiFlowTestNoColor: uiFlowTest.c $(UIDEPS)
 uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
+# Tools numbering on the trimmed build (no USB network, SFR, roaming or Zone Share; YSF and Satellite on, and
+# Packet on): uiToolsNumberTest has no Zone Share; uiToolsNumberOfferTest adds it for the waiting offer's shared 0;
+# uiToolsNumberFullTest has all tools and Packet, which then has no key.
+PACKETUI := $(CORE)/ui/ui_packet.c $(CORE)/packet/packet.c $(CORE)/aprs/ax25.c
+TRIMUI   := -DCONFIG_USB_NETWORK=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_NET_PPP=0 -DCONFIG_SFR=0 \
+            -DCONFIG_DMR_ROAMING=0 -DCONFIG_YSF=1 -DCONFIG_SATELLITE_TLE=1 -DCONFIG_PACKET=1
+TESTS    += uiToolsNumberTest uiToolsNumberOfferTest uiToolsNumberFullTest
+uiToolsNumberTest: uiToolsNumberTest.c $(UIDEPS) $(PACKETUI)
+	$(CC) $(UIFLAGS) $(TRIMUI) -DCONFIG_ZONE_SHARE=0 -o $@ uiToolsNumberTest.c $(UIAPP) $(PACKETUI) -lz
+uiToolsNumberOfferTest: uiToolsNumberTest.c $(UIDEPS) $(PACKETUI)
+	$(CC) $(UIFLAGS) $(TRIMUI) -DCONFIG_ZONE_SHARE=1 -o $@ uiToolsNumberTest.c $(UIAPP) $(PACKETUI) -lz
+uiToolsNumberFullTest: uiToolsNumberTest.c $(UIDEPS) $(PACKETUI)
+	$(CC) $(UIFLAGS) -DUI_TOOLS_FULL=1 -DCONFIG_YSF=1 -DCONFIG_SATELLITE_TLE=1 -DCONFIG_PACKET=1 \
+		-o $@ uiToolsNumberTest.c $(UIAPP) $(PACKETUI) -lz
+
 # UI_LANG=<code> also builds that language in (CONFIG_LANG_<CODE>=1), so a gallery can render in a language that is
 # off by default: make -B uiSim UI_LANG=fr (docs/dev/translating.md). The CJK face compiles to nothing without Chinese
 UI_LANG_FLAG := $(if $(UI_LANG),-DCONFIG_LANG_$(shell echo '$(UI_LANG)' | tr a-z A-Z)=1)
@@ -1005,7 +1039,7 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiSim beepReel
+run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiToolsNumberTest uiToolsNumberOfferTest uiToolsNumberFullTest uiSim beepReel
 	./gfxTest
 	./gfxTestZh
 	./gfxFbEdgeTest
@@ -1015,6 +1049,9 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault 
 	./uiFlowTest
 	./uiFlowTestNoColor
 	./uiFlowTestSatellite
+	./uiToolsNumberTest
+	./uiToolsNumberOfferTest
+	./uiToolsNumberFullTest
 	./uiSim --layout
 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
 .PHONY: run-ui ui-gallery ui-sheets

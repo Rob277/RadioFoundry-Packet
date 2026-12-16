@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // The APRS engine (aprs.h): the settings, the beacon triggers and the view. What a beacon is sent with is a backend's:
 // AX.25 / AFSK on FM (aprs_ax25.c, CONFIG_APRS_AFSK) and position reports over DMR (aprs_dmr.c, with CONFIG_DMR);
 // either works without the other. The state and its lock are in aprs_int.h. Settings and codeplug reads take the
@@ -18,6 +19,10 @@ void (*aprs_lock_fn)(void) = nolock;
 void (*aprs_unlock_fn)(void) = nolock;
 
 aprs_state_t aprs_s RFOUNDRY_CPU_RAM;	// CPU only
+// The packet terminal has the modem (aprs_borrow_rf): the settings in force are not the stored ones; the operator's
+// own settings are kept here for the APRS screens and come back when the channel is released
+static bool borrowed;
+static aprs_cfg_t saved_cfg;
 
 // --- Configuration ---
 
@@ -148,21 +153,29 @@ static void apply_cfg(void)
 
 // noinline: inlined, its settings copy stays in reload_cfg's frame under aprs_ax25_identity's own copy and codeplug
 // read, the radio task's deepest path on an FM-only build (docs/dev/stack-check.md)
-static void __attribute__((noinline)) load_cfg(void)
+static bool __attribute__((noinline)) load_cfg(void)
 {
 	settings_t st;
 	aprs_cfg_t c;
 	settings_read(&st);
 	cfg_from_settings(&st, &c);
 	LOCK();
+	if (borrowed) {
+		UNLOCK();
+		return false;	// the packet terminal has the modem: load again after it ends
+	}
 	aprs_s.cfg = c;
 	apply_cfg();
 	UNLOCK();
+	return true;
 }
 
 static void reload_cfg(void)
 {
-	load_cfg();
+	if (!load_cfg()) {
+		aprs_reload();
+		return;
+	}
 	aprs_ax25_identity();
 }
 
@@ -182,6 +195,9 @@ static uint8_t via_now(void)
 // when anything went
 static bool beacon(uint8_t why, const position_fix_t *f)
 {
+	if (aprs_borrow_hz() != 0) {
+		return false;	// the packet terminal has the RF
+	}
 	uint8_t via = via_now();
 	bool any = aprs_ax25_beacon(f, via != APRS_VIA_DMR);
 #if CONFIG_APRS && CONFIG_DMR
@@ -229,10 +245,12 @@ void aprs_tick(const aprs_radio_t *r, uint32_t now_ms)
 {
 	LOCK();
 	bool reload = aprs_s.reload;
-	aprs_s.reload = false;
+	if (reload) {
+		aprs_s.reload = false;
+	}
 	UNLOCK();
 	if (reload) {
-		reload_cfg();
+		reload_cfg();	// with the packet terminal on the modem, load_cfg keeps the reload for after it ends
 	} else {
 		aprs_ax25_poll(now_ms);
 	}
@@ -337,22 +355,38 @@ void aprs_get_view(aprs_view_t *v)
 void aprs_get_cfg(aprs_cfg_t *c)
 {
 	LOCK();
-	*c = aprs_s.cfg;
+	*c = borrowed ? saved_cfg : aprs_s.cfg;
 	UNLOCK();
 }
 
-void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms)
+// The packet terminal's channel is not the APRS setting: it is passed to the modem, and the APRS screens keep showing
+// the operator's own frequency (N America's 144.390, or whatever region they picked)
+static uint32_t borrow_hz;
+
+uint32_t aprs_borrow_hz(void)
+{
+	return borrow_hz;
+}
+
+static void cfg_sanitize(aprs_cfg_t *v)
+{
+	if (v->ssid > 15) {
+		v->ssid = APRS_SSID_DEFAULT;
+	}
+	if (v->level > 100) {
+		v->level = APRS_LEVEL_DEFAULT;
+	}
+}
+
+static void set_cfg(const aprs_cfg_t *c, uint32_t now_ms, bool keep)
 {
 	aprs_cfg_t v = *c;
-	if (v.ssid > 15) {
-		v.ssid = APRS_SSID_DEFAULT;
+	cfg_sanitize(&v);
+	if (keep) {
+		settings_t *s = settings_begin();
+		cfg_to_settings(&v, s);
+		settings_end(now_ms);
 	}
-	if (v.level > 100) {
-		v.level = APRS_LEVEL_DEFAULT;
-	}
-	settings_t *s = settings_begin();
-	cfg_to_settings(&v, s);
-	settings_end(now_ms);
 	LOCK();
 	bool was_on = aprs_s.cfg.tx_on;
 	aprs_s.cfg = v;
@@ -365,10 +399,90 @@ void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms)
 	aprs_ax25_identity();
 }
 
+void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms)
+{
+	aprs_cfg_t v = *c;
+	cfg_sanitize(&v);
+	if (borrowed) {
+		// The packet terminal still owns the modem: store the operator's settings and keep them for the return. The
+		// borrowed configuration keeps the fields packet controls, so the APRS view shows the new settings.
+		settings_t *s = settings_begin();
+		cfg_to_settings(&v, s);
+		settings_end(now_ms);
+		LOCK();
+		aprs_cfg_t cur = aprs_s.cfg;
+		bool was_on = saved_cfg.tx_on;
+		aprs_s.cfg = v;
+		aprs_s.cfg.narrow = cur.narrow;
+		aprs_s.cfg.rx_on = cur.rx_on;
+		aprs_s.cfg.tx_on = cur.tx_on;
+		aprs_s.cfg.txdelay = cur.txdelay;
+		aprs_s.cfg.power = cur.power;
+		saved_cfg = v;
+		apply_cfg();
+		if (v.tx_on && !was_on) {
+			aprs_beacon_init(&aprs_s.bc, &aprs_s.bcfg, aprs_s.now);	// as direct set_cfg does when beacons turn on
+		}
+		aprs_changed();
+		UNLOCK();
+		return;
+	}
+	set_cfg(c, now_ms, true);
+}
+
+// The packet terminal borrows the modem (core/packet): this configuration is in force, the stored APRS settings are not
+// touched, and hz is the channel the modem works on
+void aprs_borrow_rf(const aprs_cfg_t *c, uint32_t hz, uint32_t now_ms)
+{
+	LOCK();
+	if (!borrowed) {
+		saved_cfg = aprs_s.cfg;
+#if CONFIG_APRS_AFSK
+		// Frames APRS queued for its own channel are not for the packet channel; a transmission already on the air
+		// ends on its own, and aprs_rf_done sees taken == 0 so its result does not touch the packet queue
+		aprs_s.qn = 0;
+		aprs_s.q_used = 0;
+		aprs_s.taken = 0;
+		aprs_s.rf_wait = false;
+#endif
+	}
+	borrowed = true;
+	borrow_hz = hz;
+	UNLOCK();
+	set_cfg(c, now_ms, false);
+}
+
+// The operator's settings come back at once from the saved copy; the radio task reads the store again on its next tick
+// (the UI task has no stack for a settings_t copy). The store was never changed by the borrow.
+void aprs_release_rf(uint32_t now_ms)
+{
+	(void)now_ms;
+	LOCK();
+	if (!borrowed) {
+		borrow_hz = 0;
+		UNLOCK();
+		return;
+	}
+	borrowed = false;
+	borrow_hz = 0;
+#if CONFIG_APRS_AFSK
+	// Packet frames still queued must not go out on the APRS channel; an active transmission finishes on its own
+	aprs_s.qn = 0;
+	aprs_s.q_used = 0;
+	aprs_s.taken = 0;
+	aprs_s.rf_wait = false;
+#endif
+	aprs_s.cfg = saved_cfg;
+	apply_cfg();
+	aprs_changed();
+	aprs_s.reload = true;	// the radio task reads the stored settings on its next tick, outside LOCK
+	UNLOCK();
+}
+
 bool aprs_send_now(void)
 {
 	LOCK();
-	bool ok = via_now() != APRS_VIA_RF || aprs_ax25_can_send();
+	bool ok = aprs_borrow_hz() == 0 && (via_now() != APRS_VIA_RF || aprs_ax25_can_send());
 	if (ok) {
 		aprs_beacon_manual(&aprs_s.bc, aprs_s.now);
 	}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // Tools > APRS (docs/spec/aprs.md 10): what APRS is doing (callsign, frequency, position, next beacon, or why nothing
 // can be sent) and the everyday choices, one row each: send now, automatic beacons, the frequency (region), the RF
 // power (as the channel, or a level of its own), the digipeater path (the hops), our SSID, the interval, SmartBeaconing, the
@@ -33,19 +34,29 @@ WEAK bool ui_svc_aprs_msg(uint8_t i, aprs_msg_t *out, bool read)
 {
 	(void)i; (void)out; (void)read; return false;
 }
-WEAK bool ui_svc_aprs_msg_delete(uint8_t i) { (void)i; return false; }
+WEAK bool ui_svc_aprs_msg_delete_match(const char *from, const char *text, uint32_t ms)
+{
+	(void)from; (void)text; (void)ms; return false;
+}
+WEAK uint8_t ui_svc_aprs_outbox_count(void) { return 0; }
+WEAK bool ui_svc_aprs_outbox(uint8_t i, aprs_outbox_t *out) { (void)i; (void)out; return false; }
+WEAK bool ui_svc_aprs_outbox_delete_match(const char *to, const char *text, const char *msgno)
+{
+	(void)to; (void)text; (void)msgno; return false;
+}
+WEAK void ui_svc_aprs_outbox_clear(void) {}
 WEAK uint8_t ui_svc_aprs_station_count(void) { return 0; }
 WEAK bool ui_svc_aprs_station(uint8_t i, aprs_station_t *out) { (void)i; (void)out; return false; }
 WEAK bool ui_svc_aprs_station_find(const char *call, aprs_station_t *out) { (void)call; (void)out; return false; }
 WEAK bool ui_svc_aprs_range(const aprs_station_t *s, uint32_t *m, uint16_t *deg) { (void)s; (void)m; (void)deg; return false; }
 
-enum { AP_SEND, AP_AUTO, AP_FREQ, AP_POWER, AP_PATH, AP_SSID, AP_INTERVAL, AP_SMART, AP_VIA, AP_KISS, AP_HEARD, AP_MUTE,
-       AP_COUNT };
+enum { AP_SEND, AP_MSG, AP_AUTO, AP_FREQ, AP_POWER, AP_PATH, AP_SSID, AP_INTERVAL, AP_SMART, AP_VIA, AP_KISS, AP_HEARD, AP_MUTE,
+       AP_INBOX, AP_OUTBOX, AP_COUNT };
 
 // The rows this build shows, in order: the packet rows (SSID too) only with the AX.25 backend (CONFIG_APRS_AFSK),
 // "Send via" only when there is a choice (both backends built)
 static const uint8_t rows[] = {
-	AP_SEND, AP_AUTO,
+	AP_SEND, AP_MSG, AP_AUTO,
 #if CONFIG_APRS_AFSK
 	AP_FREQ, AP_POWER, AP_PATH,
 #endif
@@ -59,8 +70,10 @@ static const uint8_t rows[] = {
 #endif
 #if CONFIG_APRS_RX
 	AP_MUTE,	// after Stations heard: the rows above keep their digits
+	AP_INBOX,
 #endif
 #if CONFIG_APRS_AFSK
+	AP_OUTBOX,
 	AP_SSID,	// set once: last
 #endif
 };
@@ -238,12 +251,13 @@ static uint8_t interval_index(uint16_t s)
 static void aprs_item(uint16_t i, ui_item_t *it)
 {
 	static const tr_id_t names[] = { TRN(APRS_ROW_SEND_NOW, "Send position now"),
+		TRN(MSG_ROW_NEW_APRS, "New APRS message"),
 		TRN(APRS_LABEL_BEACONS, "Automatic beacons"), TRN(APRS_LABEL_FREQUENCY, "Frequency"),
 		TRN(LABEL_POWER, "Power"), TRN(APRS_LABEL_PATH, "Path"), TRX(APRS_LABEL_SSID, "SSID"),
 		TRN(APRS_LABEL_INTERVAL, "Interval"),
 		TRN(APRS_LABEL_SMARTBEACONING, "SmartBeaconing"), TRN(APRS_LABEL_SEND_VIA, "Send via"),
-		TRN(APRS_LABEL_KISS_ON_USB, "KISS on USB"), TRN(APRS_ROW_STATIONS_HEARD, "Stations heard"),
-		TRN(APRS_LABEL_MUTE, "Mute APRS audio") };
+		TRN(APRS_LABEL_KISS_ON_USB, "KISS on USB"), 		TRN(APRS_ROW_STATIONS_HEARD, "Stations heard"),
+		TRN(APRS_LABEL_MUTE, "Mute APRS audio"), TRN(PKT_INBOX_TITLE, "Inbox"), TRN(PKT_OUTBOX_TITLE, "Outbox") };
 	aprs_view_t v;
 	aprs_cfg_t c;
 	bool built = ui_svc_aprs_view(&v);
@@ -267,6 +281,10 @@ static void aprs_item(uint16_t i, ui_item_t *it)
 		if (v.block != APRS_OK && rf_only(&c)) {
 			it->flags |= UI_ITEM_DIM;
 		}
+		break;
+	case AP_MSG:
+		if (v.call[0] == '\0')
+			it->flags |= UI_ITEM_DIM;
 		break;
 	case AP_AUTO: sb_str(&b, c.tx_on ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off")); break;
 	case AP_FREQ:
@@ -314,6 +332,12 @@ static void aprs_item(uint16_t i, ui_item_t *it)
 	case AP_VIA: sb_str(&b, tr(via_names[c.via < APRS_VIA_COUNT ? c.via : 0])); break;
 	case AP_KISS: sb_str(&b, c.kiss ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off")); break;
 	case AP_MUTE: sb_str(&b, c.mute ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off")); break;
+	case AP_INBOX:
+		sb_u32(&b, v.messages, 1);
+		if (v.unread != 0)
+			it->flags |= UI_ITEM_WARN;
+		break;
+	case AP_OUTBOX: sb_u32(&b, ui_svc_aprs_outbox_count(), 1); break;
 	case AP_HEARD:
 		if (!CONFIG_APRS_RX) {
 			it->flags |= UI_ITEM_DIM;
@@ -343,6 +367,13 @@ static void aprs_select(uint16_t i, bool hold)
 				TR(APRS_TOAST_SET_CALLSIGN_FIRST, "Set your callsign first") :
 				TR(APRS_TOAST_CANT_SEND_NOW, "Can't send now"));
 		}
+		return;
+	case AP_MSG:
+		if (v.call[0] == '\0') {
+			ui_toast(TR(APRS_TOAST_SET_CALLSIGN_FIRST, "Set your callsign first"));
+			return;
+		}
+		ui_aprs_compose("");
 		return;
 	case AP_AUTO:
 		c.tx_on = !c.tx_on;
@@ -382,6 +413,8 @@ static void aprs_select(uint16_t i, bool hold)
 	case AP_VIA: c.via = (uint8_t)((c.via + 1u) % APRS_VIA_COUNT); break;
 	case AP_KISS: c.kiss = !c.kiss; break;
 	case AP_MUTE: c.mute = !c.mute; break;
+	case AP_INBOX: ui_push(SCR_APRS_INBOX, 0); return;
+	case AP_OUTBOX: ui_push(SCR_APRS_OUTBOX, 0); return;
 	case AP_HEARD:
 		if (!CONFIG_APRS_RX) {
 			ui_toast(TR(APRS_WHY_CANT_RECEIVE, "This radio can't receive APRS"));
@@ -591,4 +624,204 @@ const ui_scr_def_t ui_aprs_station_screen = {
 	.name = "aprs-station", .flags = SF_LIST | SF_FIELD, .prefix = TRN(APRS_TITLE_HEARD, "Heard"),
 	.hint = TRN(HINT_OK_CHOOSE_BACK, "OK choose  Back"),
 	.count = station_count, .item = station_item, .select = station_select, .title = station_title,
+};
+
+// --- APRS messages: inbox and outbox (RAM only, newest first) ---
+
+static uint16_t ap_inbox_count(void) { return ui_svc_aprs_msg_count(); }
+
+// The row as it was drawn: a new message can arrive before a hold, moving every row below it
+typedef struct {
+	uint32_t ms;
+	uint16_t hash;
+	bool ok;
+} ap_row_t;
+
+static ap_row_t ap_inbox_rows[APRS_MESSAGES];
+static ap_row_t ap_outbox_rows[APRS_OUTBOX];
+
+static uint16_t ap_identity_hash(const char *a, const char *b, const char *c, uint32_t ms)
+{
+	uint32_t h = 2166136261u;
+	for (const char *p = a; p != NULL && *p != '\0'; p++)
+		h = (h ^ (uint8_t)*p) * 16777619u;
+	for (const char *p = b; p != NULL && *p != '\0'; p++)
+		h = (h ^ (uint8_t)*p) * 16777619u;
+	for (const char *p = c; p != NULL && *p != '\0'; p++)
+		h = (h ^ (uint8_t)*p) * 16777619u;
+	h ^= ms;
+	return (uint16_t)(h ^ (h >> 16));
+}
+
+// A message row in the shared Messages list and the APRS inbox: sender, the start of the text, its age
+void ui_aprs_msg_row(const char *from, const char *text, uint32_t ms, bool read, ui_item_t *it)
+{
+	sbuf_t b;
+	sb_init(&b, it->label, sizeof it->label);
+	sb_str(&b, from);
+	sb_str(&b, ": ");
+	sb_str(&b, text);
+	ui_sb_age(it->value, sizeof it->value, ui_st.now_ms - ms);
+	it->flags |= UI_ITEM_PREVIEW;
+	if (!read)
+		it->flags |= UI_ITEM_WARN;
+}
+
+static bool ap_row_changed(const ap_row_t *list, uint16_t i, uint16_t max, const char *a, const char *b, const char *c,
+	uint32_t ms)
+{
+	return i < max && list[i].ok && (list[i].ms != ms || list[i].hash != ap_identity_hash(a, b, c, ms));
+}
+
+static void ap_inbox_item(uint16_t i, ui_item_t *it)
+{
+	aprs_msg_t m;
+	if (!ui_svc_aprs_msg((uint8_t)i, &m, false))
+		return;
+	if (i < APRS_MESSAGES)
+		ap_inbox_rows[i] = (ap_row_t){ .ms = m.ms, .hash = ap_identity_hash(m.from, m.text, NULL, m.ms), .ok = true };
+	ui_aprs_msg_row(m.from, m.text, m.ms, m.read, it);
+}
+
+static void ap_inbox_select(uint16_t i, bool hold)
+{
+	if (hold) {
+		aprs_msg_t m;
+		if (!ui_svc_aprs_msg((uint8_t)i, &m, false))
+			return;
+		if (ap_row_changed(ap_inbox_rows, i, APRS_MESSAGES, m.from, m.text, NULL, m.ms))
+			return;	// the row changed since it was drawn: do not delete a message the operator did not see
+		if (ui_svc_aprs_msg_delete_match(m.from, m.text, m.ms)) {
+			ui_toast(TR(PKT_TOAST_MAIL_GONE, "Deleted"));
+			ui_dirty();
+		}
+		return;
+	}
+	ui_push(SCR_MESSAGE, (uint16_t)(UI_APRS_MSG_ARG | i));
+}
+
+static void ap_inbox_context(uint16_t i)
+{
+	aprs_msg_t m;
+	if (ui_svc_aprs_msg((uint8_t)i, &m, false))
+		ui_aprs_compose(m.from);
+}
+
+const ui_scr_def_t ui_aprs_inbox_screen = {
+	.name = "aprs-inbox", .flags = SF_LIST | SF_FIELD, .prefix = TRN(PKT_INBOX_TITLE, "Inbox"),
+	.hint = TRN(PKT_MAIL_HINT, "OK read  Hold OK del  Back"),
+	.empty = TRN(MSG_EMPTY, "No messages yet"),
+	.count = ap_inbox_count, .item = ap_inbox_item, .select = ap_inbox_select, .context = ap_inbox_context,
+};
+
+static const tr_id_t ap_out_state_names[] = { TRN(PKT_VALUE_WAITING, "Waiting"), TRN(APRS_OUT_ACKED, "Delivered"),
+	TRN(APRS_OUT_SENT, "Sent"), TRN(APRS_OUT_FAILED, "No ack") };
+
+static uint16_t ap_outbox_count(void) { return ui_svc_aprs_outbox_count(); }
+
+static void ap_outbox_item(uint16_t i, ui_item_t *it)
+{
+	aprs_outbox_t m;
+	if (!ui_svc_aprs_outbox((uint8_t)i, &m))
+		return;
+	if (i < APRS_OUTBOX)
+		ap_outbox_rows[i] = (ap_row_t){ .ms = m.ms, .hash = ap_identity_hash(m.to, m.text, m.msgno, m.ms), .ok = true };
+	sbuf_t b;
+	sb_init(&b, it->label, sizeof it->label);
+	sb_str(&b, m.to);
+	sb_str(&b, ": ");
+	sb_str(&b, m.text);
+	it->flags |= UI_ITEM_PREVIEW;
+	str_copy(it->value, sizeof it->value, tr(ap_out_state_names[m.state < 4u ? m.state : 0]));
+}
+
+static void ap_outbox_select(uint16_t i, bool hold)
+{
+	aprs_outbox_t m;
+	if (!ui_svc_aprs_outbox((uint8_t)i, &m))
+		return;
+	if (hold) {
+		if (ap_row_changed(ap_outbox_rows, i, APRS_OUTBOX, m.to, m.text, m.msgno, m.ms))
+			return;	// the row changed since it was drawn
+		if (ui_svc_aprs_outbox_delete_match(m.to, m.text, m.msgno)) {
+			ui_toast(TR(PKT_TOAST_MAIL_GONE, "Deleted"));
+			ui_dirty();
+		}
+		return;
+	}
+	ui_push(SCR_APRS_OUT_MSG, i);
+}
+
+static bool ap_outbox_key(const input_event_t *ev)
+{
+	if (ev->gesture != GESTURE_LONG || ev->action != ACT_CONTEXT)
+		return false;
+	ui_svc_aprs_outbox_clear();
+	ui_toast(TR(PKT_TOAST_OUTBOX_CLEARED, "Outbox cleared"));
+	ui_dirty();
+	return true;
+}
+
+const ui_scr_def_t ui_aprs_outbox_screen = {
+	.name = "aprs-outbox", .flags = SF_LIST | SF_FIELD, .prefix = TRN(PKT_OUTBOX_TITLE, "Outbox"),
+	.hint = TRN(PKT_MAIL_HINT, "OK read  Hold OK del  Back"),
+	.empty = TRN(MSG_EMPTY, "No messages yet"),
+	.count = ap_outbox_count, .item = ap_outbox_item, .select = ap_outbox_select, .key = ap_outbox_key,
+};
+
+static char ap_out_buf[APRS_MSG_TEXT_MAX + 48];
+static uint8_t ap_out_index;
+static aprs_outbox_t ap_out_msg;	// the message as it was opened: a new one can arrive while it is read
+static bool ap_out_valid;
+static uint16_t ap_out_first;
+static uint16_t ap_out_max;
+
+static void ap_out_fill(void)
+{
+	if (!ap_out_valid) {
+		ap_out_buf[0] = '\0';
+		return;
+	}
+	sbuf_t b;
+	sb_init(&b, ap_out_buf, sizeof ap_out_buf);
+	sb_str(&b, TR(MSG_BODY_TO, "To "));
+	sb_str(&b, ap_out_msg.to);
+	sb_str(&b, ", ");
+	sb_age_long(&b, ui_st.now_ms - ap_out_msg.ms);
+	sb_chr(&b, '\n');
+	sb_str(&b, ap_out_msg.text);
+}
+
+static void ap_out_enter(void)
+{
+	ap_out_index = (uint8_t)ui_frame()->arg;
+	ap_out_valid = ui_svc_aprs_outbox(ap_out_index, &ap_out_msg);
+	ap_out_first = 0;
+	ap_out_fill();
+}
+
+static void ap_out_draw(void)
+{
+	ap_out_max = (uint16_t)ui_draw_text_page(ui_view(), &ui_st, TR(PKT_OUTBOX_TITLE, "Outbox"), ap_out_buf,
+		&ap_out_first, false);
+	ui_draw_bottom(&ui_st, TR(PKT_MAIL_READ_HINT, "Hold OK delete  Back"));
+}
+
+static bool ap_out_key(const input_event_t *ev)
+{
+	if (ev->gesture == GESTURE_LONG && ev->action == ACT_SELECT) {
+		if (ap_out_valid && ui_svc_aprs_outbox_delete_match(ap_out_msg.to, ap_out_msg.text, ap_out_msg.msgno)) {
+			ap_out_valid = false;
+			ui_toast(TR(PKT_TOAST_MAIL_GONE, "Deleted"));
+			ui_pop();
+			ui_dirty();
+		}
+		return true;
+	}
+	return ui_text_page_key(ev, &ap_out_first, ap_out_max);
+}
+
+const ui_scr_def_t ui_aprs_out_msg_screen = {
+	.name = "aprs-out-message", .flags = SF_FIELD | SF_NO_STRIP,
+	.draw = ap_out_draw, .key = ap_out_key, .enter = ap_out_enter,
 };

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // The radio core's state machine: channel / zone / VFO selection, software squelch, PTT checks and the TX timer,
 // and the everyday features around them (docs/spec/radio-features.md): scan, busy channel lockout, roger beep and
 // 1750 Hz burst, VOX, beeps, the battery monitor and receiver battery saving.
@@ -11,6 +12,7 @@
 #include "radio/tones.h"
 #include "settings/settings.h"
 #include "config.h"
+#include "packet/packet.h"
 #include "hal_dtmf.h"
 #include "codeplug/codeplug_modes.h"	// channel kinds (docs/spec/channel-modes.md): parked channels, in every build
 #include "codeplug/codeplug_tag.h"	// CODEPLUG_SYSTEM_NONE
@@ -6327,6 +6329,7 @@ static void aprs_rf_end(radio_sm_t *sm, aprs_rf_result_t r, uint32_t now_ms)
 	sm->aprs_phase = APRS_RF_OFF;
 	sm->view.state = RS_IDLE;
 	sm->view.aprs_tx = false;
+	sm->view.packet_tx = false;
 	aprs_rf_done(r, now_ms);
 	tune(sm, now_ms);	// the channel again (DMR set up again if it was DMR)
 #if CONFIG_SCAN
@@ -6402,6 +6405,7 @@ static void aprs_rf_service(radio_sm_t *sm, const radio_status_t *st, uint32_t n
 		sm->view.last_tx_ms = now_ms != 0 ? now_ms : 1;
 		sm->view.tx_deny = TXDENY_NONE;
 		sm->view.aprs_tx = true;
+		sm->view.packet_tx = sm->aprs_job.packet;
 		outputs(sm);
 		changed(sm);
 		// APRS's own power level when it has one, else the radio's current one (a temporary change included), as for
@@ -6441,6 +6445,70 @@ static inline void aprs_rf_abort(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (v
 
 #if CONFIG_APRS
 // Every poll, before anything else: the engine, the "after PTT" trigger, a transmission to start
+#if CONFIG_PACKET
+// The packet terminal has the channel while it is on: the receiver stays on the packet frequency, and the operator's
+// channel comes back when the terminal is turned off. A voice call, scan, broadcast or host audio keeps the channel:
+// packet waits for it to end instead of tuning away from it.
+static bool pkt_park_busy(const radio_sm_t *sm, bool restoring)
+{
+	if (sm->aprs_phase != APRS_RF_OFF || sm->view.state == RS_TX || sm->ptt || sm->hotspot || sm->host_audio ||
+	    sm->view.bcast) {
+		return true;
+	}
+	// Parking waits for a voice or data reception to end; restoring does not: the packet channel's carrier is
+	// packet data, and a stuck squelch must not keep the operator's channel away
+	if (!restoring && sm->view.state == RS_RX) {
+		return true;
+	}
+	return scan_on(&sm->scan);
+}
+
+static void pkt_park(radio_sm_t *sm, uint32_t now_ms)
+{
+	static bool parked;
+	static channel_t saved;
+	static uint32_t parked_hz;
+	uint32_t hz = 0;
+	if (!pkt_channel_hz(&hz) || hz == 0) {
+		if (parked) {
+			// The operator changed channel or mode while packet was on: leave it alone
+			if (sm->view.ch.rx_hz != parked_hz || sm->view.ch.mode != RADIO_MODE_FM) {
+				parked = false;
+				return;
+			}
+			if (pkt_park_busy(sm, true)) {
+				return;	// on the air, scanning, or the host has the modem: restore after it ends
+			}
+			sm->view.ch = saved;	// the operator's channel again
+			parked = false;
+			tune(sm, now_ms);
+		}
+		return;
+	}
+	if (pkt_park_busy(sm, false)) {
+		return;		// on the air, scanning, or the host has the modem: after it ends
+	}
+	if (!parked) {
+		saved = sm->view.ch;
+		parked = true;
+	}
+	if (sm->view.ch.rx_hz == hz && sm->view.ch.tx_hz == hz && sm->view.ch.mode == RADIO_MODE_FM &&
+	    sm->view.ch.bw == RADIO_BW_25K && sm->view.ch.rx_tone.type == TONE_NONE &&
+	    sm->view.ch.tx_tone.type == TONE_NONE) {
+		parked_hz = hz;
+		return;		// already there
+	}
+	// A data channel: the packet frequency, FM, 25 kHz, and no sub-audio (a channel's tones are for voice)
+	sm->view.ch.rx_hz = hz;
+	sm->view.ch.tx_hz = hz;
+	sm->view.ch.mode = RADIO_MODE_FM;
+	sm->view.ch.bw = RADIO_BW_25K;
+	sm->view.ch.rx_tone = sm->view.ch.tx_tone = (subtone_t){ TONE_NONE, 0 };
+	tune(sm, now_ms);
+	parked_hz = hz;
+}
+#endif
+
 static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 {
 	bool tx_now = sm->view.state == RS_TX && !sm->tx_no_ptt;
@@ -6453,6 +6521,9 @@ static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 	sm->aprs_was_tx = tx_now;
 	aprs_radio_t r;
 	memset(&r, 0, sizeof(r));
+#if CONFIG_PACKET
+	pkt_park(sm, now_ms);
+#endif
 #if CONFIG_APRS_AFSK
 	r.can_rf = aprs_can_start(sm);
 	r.fm_rx = sm->aprs_phase == APRS_RF_OFF && sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot &&
@@ -6464,6 +6535,9 @@ static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 	r.own_dmr_id = sm->own_id;
 #endif
 	aprs_tick(&r, now_ms);
+#if CONFIG_PACKET
+	pkt_radio_poll(now_ms);
+#endif
 #if CONFIG_APRS_AFSK
 	if (r.can_rf && aprs_rf_pending()) {
 		aprs_rf_start(sm, now_ms);

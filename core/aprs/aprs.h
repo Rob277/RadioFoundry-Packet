@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // The APRS engine (docs/spec/aprs.md): who we are, where we are, when to beacon, what to send, and what was heard.
 // It runs in the radio task (aprs_tick from radio_sm_poll); the radio core does the RF part of a transmission
 // (aprs_rf_*: CSMA on the APRS frequency, keying, back to the user's channel). The UI, the debug link and the host
@@ -19,6 +20,7 @@
 #include <stddef.h>
 #include "config.h"
 #include "aprs/ax25.h"
+#include "aprs/aprs_fmt.h"
 #include "position/position.h"
 
 // Destination: our registered tocall APRDF?, the sixth character the board's (board.toml aprs_tocall, passed in by the
@@ -35,6 +37,7 @@
 #define APRS_STATUS_MAX		40
 #define APRS_STATIONS		12
 #define APRS_MESSAGES		4
+#define APRS_OUTBOX		4
 #define APRS_MSG_TRIES		3
 
 typedef enum {
@@ -180,6 +183,7 @@ void aprs_reload(void);
 typedef struct {
 	uint32_t hz;
 	bool narrow;
+	bool packet;	// every frame in the job is a packet terminal frame, not an APRS frame
 	uint8_t level;
 	const uint8_t *tones;
 	uint16_t nbits;
@@ -220,6 +224,22 @@ void aprs_get_view(aprs_view_t *v);
 void aprs_get_cfg(aprs_cfg_t *c);
 // Settings in effect now and saved (core/settings)
 void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms);
+// The channel the borrowed modem works on, 0 when the APRS setting is the one in use (core/aprs)
+uint32_t aprs_borrow_hz(void);
+#if CONFIG_PACKET
+// The packet terminal borrows the modem (core/packet): this configuration is in force — receive on, the terminal's
+// bandwidth and TX delay — and hz is the channel it works on. The stored APRS settings are left as they are, and so is
+// the APRS frequency (N America or the region the operator picked), so aprs_release_rf gives them back
+void aprs_borrow_rf(const aprs_cfg_t *c, uint32_t hz, uint32_t now_ms);
+// The stored APRS settings come back (read from the settings store, so this holds after a power cycle too)
+void aprs_release_rf(uint32_t now_ms);
+// A raw connected-mode frame for the packet terminal (core/packet): it goes out through the same AFSK modulator, keying
+// and carrier sense as a beacon. False: the engine is not ready or its queue is full. Takes the engine's lock, so never
+// call it from aprs_rx_frame's path
+bool aprs_queue_packet_frame(const uint8_t *frame, size_t n);
+// The same frame, on the air as IL2P (the node's answer to an IL2P caller, or the operator's own format)
+bool aprs_queue_packet_frame_il2p(const uint8_t *frame, size_t n);
+#endif
 // "Send now": a position beacon at once (on the configured paths)
 bool aprs_send_now(void);
 // Message options. Position appends a coordinate snapshot to the text; ACK adds a message number and retries.
@@ -233,12 +253,24 @@ uint8_t aprs_msg_count(void);
 bool aprs_msg(uint8_t i, aprs_msg_t *out);		// 0 = newest; marks it read
 bool aprs_msg_peek(uint8_t i, aprs_msg_t *out);	// leaves unread state alone
 bool aprs_msg_delete(uint8_t i);
+// Delete the message with this identity, wherever it moved in the list (a new message can arrive while one is read)
+bool aprs_msg_delete_match(const char *from, const char *text, uint32_t ms);
 #endif
 
 // --- The host link (aprs_host.c) ---
 
 // The KISS setting is on: the host port is APRS's (KISS frames with the AX.25 half, NMEA positions in any build)
 bool aprs_host_enabled(void);
+
+// Our sent messages, newest first (RAM only)
+typedef enum { APRS_OUT_PENDING, APRS_OUT_ACKED, APRS_OUT_SENT, APRS_OUT_FAILED } aprs_out_state_t;
+typedef struct {
+	char to[AX25_CALL_LEN + 4];
+	char text[APRS_MSG_TEXT_MAX + 1];
+	char msgno[APRS_MSGNO_MAX + 1];
+	uint32_t ms;
+	uint8_t state;		// aprs_out_state_t
+} aprs_outbox_t;
 
 // --- Calls into the AX.25 half (aprs_ax25.c, CONFIG_APRS_AFSK) that callers outside it use. Built without it they
 // answer "nothing there", so a caller needs no switch of its own ---
@@ -252,6 +284,8 @@ bool aprs_to_codeplug(void);
 uint8_t aprs_tx_power(uint8_t current);
 // A transmission is waiting (the radio core then checks it can start)
 bool aprs_rf_pending(void);
+// A frame is still in the RF queue, including during a retry wait
+bool aprs_rf_queued(void);
 // The radio can receive APRS: a build with CONFIG_APRS_RX on a board with an AFSK receive path (board.afsk->rx_*) or
 // FM receive audio on its PCM stream (AUDIO_TAP_FM_RX)
 bool aprs_can_receive(void);
@@ -263,6 +297,12 @@ uint32_t aprs_rx_freq(void);
 void aprs_rx_release(void);
 // The APRS frequency while its audio is muted (aprs_cfg_t mute), else 0 (radio task)
 uint32_t aprs_mute_hz(void);
+uint8_t aprs_outbox_count(void);
+bool aprs_outbox_get(uint8_t i, aprs_outbox_t *out);	// 0 = newest
+bool aprs_outbox_delete(uint8_t i);
+// Delete the entry with this identity, wherever it moved in the list; a pending transmission of it is cancelled
+bool aprs_outbox_delete_match(const char *to, const char *text, const char *msgno);
+void aprs_outbox_clear(void);
 // A status packet (">text")
 bool aprs_send_status(const char *text);
 // A message with acks and retries; false when one is still waiting or the text is unusable
@@ -295,6 +335,7 @@ static inline const char *aprs_path_text(uint8_t path) { (void)path; return ""; 
 static inline bool aprs_to_codeplug(void) { return false; }
 static inline uint8_t aprs_tx_power(uint8_t current) { return current; }
 static inline bool aprs_rf_pending(void) { return false; }
+static inline bool aprs_rf_queued(void) { return false; }
 static inline bool aprs_can_receive(void) { return false; }
 static inline bool aprs_rx_listening(void) { return false; }
 static inline uint32_t aprs_rx_freq(void) { return 0u; }
@@ -309,6 +350,17 @@ static inline bool aprs_send_message_opts(const char *to, const char *text, uint
 	(void)flags;
 	return false;
 }
+static inline uint8_t aprs_outbox_count(void) { return 0; }
+static inline bool aprs_outbox_get(uint8_t i, aprs_outbox_t *out) { (void)i; (void)out; return false; }
+static inline bool aprs_outbox_delete(uint8_t i) { (void)i; return false; }
+static inline bool aprs_outbox_delete_match(const char *to, const char *text, const char *msgno)
+{
+	(void)to;
+	(void)text;
+	(void)msgno;
+	return false;
+}
+static inline void aprs_outbox_clear(void) {}
 static inline void aprs_set_test_call(const char *call) { (void)call; }
 #endif
 

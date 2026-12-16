@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // The application: the start-up task brings up the board and starts the core tasks, then stays on as housekeeping
 // (power switch watch).
 //
@@ -52,7 +53,7 @@
 // identity load or a DMR VFO's contact search down to the flash driver); 512 left that radio 88 bytes (make stack-check).
 // A board whose deepest start chain needs more (tools/stack_check.py) passes its own START_TASK_STACK
 #ifndef START_TASK_STACK
-#define START_TASK_STACK	640
+#define START_TASK_STACK	896	// 640 + 256 words (1024 bytes) for the settings record (stations heard and the mailbox)
 #endif
 #define HOUSEKEEPING_MS		100
 #define POWER_OFF_TX_MS		200	// after the PTT release, before the latch drops

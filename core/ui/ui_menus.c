@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // The list screens and the screen table (information-architecture.md 4, 6, 8): the Hub with its six destinations,
 // actions on a station, Contacts, Messages, Recent, Channels, Tools, Settings grouped by intent, the talk target
 // picker, information pages and the one confirmation (factory reset, P7).
@@ -22,6 +23,9 @@
 #endif
 #include "dmr/dmrDataService.h"
 #include "config.h"
+#if CONFIG_PACKET
+#include "packet/packet.h"
+#endif
 #include "hal_time.h"
 #include "radio/tones.h"
 #include "radio/sigtone.h"
@@ -56,7 +60,8 @@
 #endif
 
 extern const ui_scr_def_t ui_find_screen;
-extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_screen;	// ui_aprs.c
+extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_screen;
+extern const ui_scr_def_t ui_aprs_inbox_screen, ui_aprs_outbox_screen, ui_aprs_out_msg_screen;	// ui_aprs.c
 #if CONFIG_POSITION
 extern const ui_scr_def_t ui_fixed_pos_screen;	// ui_position.c
 #endif
@@ -737,7 +742,7 @@ static const ui_scr_def_t contacts_screen = {
 
 // A page of text (About, a message): Up / Down and the knob scroll a line (the knob's forward = down, as in lists),
 // up to max (ui_draw_text_page's answer); BACK leaves
-static bool text_page_key(const input_event_t *ev, uint16_t *first, uint16_t max)
+bool ui_text_page_key(const input_event_t *ev, uint16_t *first, uint16_t max)
 {
 	int dir = ev->action == ACT_NAV_UP ? -1 : ev->action == ACT_NAV_DOWN ? 1 :
 		ev->action == ACT_ENC_STEP ? (ev->value > 0 ? 1 : -1) : 0;
@@ -753,7 +758,7 @@ static bool text_page_key(const input_event_t *ev, uint16_t *first, uint16_t max
 
 // ======================= Messages =======================
 
-#define MSG_APRS_ARG	0x8000u
+#define MSG_APRS_ARG	UI_APRS_MSG_ARG
 #define MSG_LONG_ARG	0x4000u	// the message screen shortens the text: Full message is the first row (set on entry)
 #define MSG_INDEX(arg)	((uint16_t)((arg) & ~(MSG_APRS_ARG | MSG_LONG_ARG)))
 _Static_assert(DMR_DATA_INBOX_SIZE <= MSG_LONG_ARG && APRS_MESSAGES <= MSG_LONG_ARG,
@@ -820,15 +825,7 @@ static void msgs_item(uint16_t i, ui_item_t *it)
 		aprs_msg_t m;
 		if (!ui_svc_aprs_msg((uint8_t)index, &m, false))
 			return;
-		sbuf_t b;
-		sb_init(&b, it->label, sizeof it->label);
-		sb_str(&b, m.from);
-		sb_str(&b, ": ");
-		sb_str(&b, m.text);
-		ui_sb_age(it->value, sizeof it->value, ui_st.now_ms - m.ms);
-		it->flags |= UI_ITEM_PREVIEW;
-		if (!m.read)
-			it->flags |= UI_ITEM_WARN;
+		ui_aprs_msg_row(m.from, m.text, m.ms, m.read, it);
 		return;
 	}
 	ui_msg_t m;
@@ -910,7 +907,24 @@ enum { MV_READ, MV_REPLY_OK, MV_REPLY_WAY, MV_CALL, MV_DELETE, MV_COUNT };
 
 static bool message_aprs(void) { return (ui_frame()->arg & MSG_APRS_ARG) != 0; }
 static uint16_t message_id(void) { return MSG_INDEX(ui_frame()->arg); }
-static uint8_t message_aprs_index(void) { return (uint8_t)message_id(); }
+
+// The APRS message as it was opened: a new one can arrive while it is read, moving every index below it
+static aprs_msg_t msg_aprs_saved;
+static aprs_msg_t msg_aprs_tmp;	// scratch: the UI task is single-threaded, and the draw stack is deep
+static bool msg_aprs_saved_valid;
+
+static int msg_aprs_find(void)
+{
+	if (!msg_aprs_saved_valid)
+		return -1;
+	for (uint8_t i = 0; i < ui_svc_aprs_msg_count(); i++) {
+		if (ui_svc_aprs_msg(i, &msg_aprs_tmp, false) && msg_aprs_tmp.ms == msg_aprs_saved.ms &&
+		    strcmp(msg_aprs_tmp.from, msg_aprs_saved.from) == 0 &&
+		    strcmp(msg_aprs_tmp.text, msg_aprs_saved.text) == 0)
+			return i;
+	}
+	return -1;
+}
 
 static const char *msg_title(void);
 static const char *msg_body(void);
@@ -925,9 +939,9 @@ static uint8_t msg_action(uint16_t i)
 static void msg_enter(void)
 {
 	if (message_aprs()) {
-		aprs_msg_t m;
-		(void)ui_svc_aprs_msg(message_aprs_index(), &m, true);
+		msg_aprs_saved_valid = ui_svc_aprs_msg((uint8_t)message_id(), &msg_aprs_saved, true);
 	} else {
+		msg_aprs_saved_valid = false;
 		(void)ui_svc_msg_find(message_id(), NULL, true);
 	}
 	ui_list_t l;
@@ -972,11 +986,12 @@ static void msg_select(uint16_t i, bool hold)
 	case MV_REPLY_OK:
 	case MV_REPLY_WAY:
 		if (message_aprs()) {
-			aprs_msg_t m;
-			if (ui_svc_aprs_msg(message_aprs_index(), &m, false)) {
-				str_copy(aprs_to, sizeof aprs_to, m.from);
+			if (msg_aprs_saved_valid) {
+				str_copy(aprs_to, sizeof aprs_to, msg_aprs_saved.from);
 				aprs_message_flags = APRS_MSG_ACK;
 				send_text(tr(i == MV_REPLY_OK ? canned[0] : canned[1]), true, -1);
+			} else {
+				ui_toast(TR(MSG_TOAST_DELETED, "Message deleted"));
 			}
 		} else {
 			send_text(tr(i == MV_REPLY_OK ? canned[0] : canned[1]), false, message_id());
@@ -987,7 +1002,9 @@ static void msg_select(uint16_t i, bool hold)
 			ui_talk(&ui_target, false);
 		break;
 	case MV_DELETE: {
-		bool deleted = message_aprs() ? ui_svc_aprs_msg_delete(message_aprs_index()) :
+		bool deleted = message_aprs() ?
+			(msg_aprs_saved_valid && ui_svc_aprs_msg_delete_match(msg_aprs_saved.from, msg_aprs_saved.text,
+				msg_aprs_saved.ms)) :
 			ui_svc_msg_delete(message_id());
 		if (deleted || (!message_aprs() && ui_svc_msg_find(message_id(), NULL, false) < 0)) {
 			ui_pop();
@@ -1014,9 +1031,8 @@ static void msg_context(uint16_t i)
 {
 	(void)i;
 	if (message_aprs()) {
-		aprs_msg_t m;
-		if (ui_svc_aprs_msg(message_aprs_index(), &m, false))
-			ui_aprs_compose(m.from);
+		if (msg_aprs_saved_valid)
+			ui_aprs_compose(msg_aprs_saved.from);
 	} else {
 		ui_target_t t;
 		if (msg_target_of(message_id(), &t))
@@ -1031,7 +1047,9 @@ static const char *msg_title(void)
 	sb_init(&b, t, sizeof t);
 	uint16_t row = 0, index;
 	bool aprs;
-	int selected = message_aprs() ? message_aprs_index() : ui_svc_msg_find(message_id(), NULL, false);
+	if (message_aprs() && !msg_aprs_saved_valid)
+		return TR(MSG_TOAST_DELETED, "Message deleted");
+	int selected = message_aprs() ? msg_aprs_find() : ui_svc_msg_find(message_id(), NULL, false);
 	if (selected < 0)
 		return TR(MSG_TOAST_DELETED, "Message deleted");
 	while (msg_row(row, &aprs, &index) &&
@@ -1046,17 +1064,16 @@ static const char *msg_title(void)
 static const char *msg_body(void)
 {
 	if (message_aprs()) {
-		aprs_msg_t m;
-		if (!ui_svc_aprs_msg(message_aprs_index(), &m, false))
+		if (!msg_aprs_saved_valid)
 			return TR(MSG_TOAST_DELETED, "Message deleted");
 		sbuf_t b;
 		sb_init(&b, message_buffer, sizeof message_buffer);
 		sb_str(&b, TR(MSG_BODY_FROM, "From "));
-		sb_str(&b, m.from);
+		sb_str(&b, msg_aprs_saved.from);
 		sb_str(&b, ", ");
-		sb_age_long(&b, ui_st.now_ms - m.ms);
+		sb_age_long(&b, ui_st.now_ms - msg_aprs_saved.ms);
 		sb_chr(&b, '\n');
-		sb_str(&b, m.text);
+		sb_str(&b, msg_aprs_saved.text);
 		return message_buffer;
 	}
 	ui_msg_t m;
@@ -1101,7 +1118,7 @@ static void msg_read_draw(void)
 
 static bool msg_read_key(const input_event_t *ev)
 {
-	return text_page_key(ev, &msg_read_first, msg_read_max);
+	return ui_text_page_key(ev, &msg_read_first, msg_read_max);
 }
 
 // One "row", so PTT calls the sender as on the message screen
@@ -2178,6 +2195,9 @@ static uint8_t text_idx;
 static uint32_t text_ms;
 enum { TEXT_UPPER, TEXT_DIGITS, TEXT_LOWER, TEXT_MODES };	// the order # cycles through
 static uint8_t text_mode;
+#if CONFIG_PACKET
+static bool text_inline;	// the packet terminal's bottom text box: edit on that screen, no screen pushed
+#endif
 #if CONFIG_SATELLITE_TLE
 static uint8_t satellite_text_line;
 #endif
@@ -2185,13 +2205,20 @@ enum { TEXT_NAME, TEXT_MESSAGE, TEXT_CALLSIGN,
 #if CONFIG_SATELLITE_TLE
 	TEXT_SATELLITE,
 #endif
+#if CONFIG_PACKET
+	TEXT_PACKET,
+#endif
 	TEXT_PREFIXES };
 static uint8_t text_prefix;
 
-static void text_open(char *target, uint8_t max, uint8_t screen)
+// Set the editor up for target on screen (text_open pushes it; the packet terminal draws it in its own text box)
+static void text_setup(char *target, uint8_t max, uint8_t screen)
 {
 	text_target = target;
 	text_done = NULL;
+#if CONFIG_PACKET
+	text_inline = false;
+#endif
 	text_buf = screen == SCR_MESSAGE_TEXT ? message_buffer : text_name_buf;
 #if CONFIG_SATELLITE_TLE
 	if (screen == SCR_SATELLITE_TEXT)
@@ -2202,12 +2229,27 @@ static void text_open(char *target, uint8_t max, uint8_t screen)
 	text_max = screen == SCR_MESSAGE_TEXT ? max :
 		(max < CODEPLUG_NAME_LEN ? max : CODEPLUG_NAME_LEN);
 #endif
+#if CONFIG_PACKET
+	if (screen == SCR_PACKET_TEXT) {
+		text_buf = ui_packet_text;
+		text_max = UI_PKT_TEXT_MAX;	// a packet line is longer than a name
+	}
+#endif
 	text_prefix = screen == SCR_MESSAGE_TEXT ? TEXT_MESSAGE :
 		screen == SCR_APRS_TO ? TEXT_CALLSIGN : TEXT_NAME;
+#if CONFIG_PACKET
+	if (screen == SCR_PACKET_TEXT)
+		text_prefix = TEXT_PACKET;
+#endif
 #if CONFIG_SATELLITE_TLE
 	if (screen == SCR_SATELLITE_TEXT)
 		text_prefix = TEXT_SATELLITE;
 #endif
+}
+
+static void text_open(char *target, uint8_t max, uint8_t screen)
+{
+	text_setup(target, max, screen);
 	ui_push(screen, 0);
 }
 
@@ -2294,10 +2336,14 @@ static void text_draw(void)
 {
 	static const tr_id_t prefixes[TEXT_PREFIXES] = { TRN(LABEL_NAME, "Name"), TRN(WORD_MESSAGE, "Message"),
 #if CONFIG_SATELLITE_TLE
-		TRN(TEXT_TITLE_CALLSIGN, "Callsign"), TRN(SATELLITE_2, "Satellite") };
+		TRN(TEXT_TITLE_CALLSIGN, "Callsign"), TRN(SATELLITE_2, "Satellite"),
 #else
-		TRN(TEXT_TITLE_CALLSIGN, "Callsign") };
+		TRN(TEXT_TITLE_CALLSIGN, "Callsign"),
 #endif
+#if CONFIG_PACKET
+		TRN(PKT_TITLE, "Packet"),
+#endif
+	};
 	static const char *const modes[TEXT_MODES] = { "ABC", "123", "abc" };
 #if CONFIG_SATELLITE_TLE
 	static const tr_id_t satellite_titles[2][TEXT_MODES] = {
@@ -2415,6 +2461,13 @@ static bool text_key_fn(const input_event_t *ev)
 		return true;
 	}
 	if (ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS && text_len == 0) {
+#if CONFIG_PACKET
+		if (text_inline) {
+			text_inline = false;	// the terminal's text box closes; the terminal stays
+			ui_dirty();
+			return true;
+		}
+#endif
 		ui_pop();	// an empty field: BACK leaves, the name as it was
 		return true;
 	}
@@ -2442,7 +2495,12 @@ static bool text_key_fn(const input_event_t *ev)
 		} else {
 			if (text_target != text_buf)
 				strcpy(text_target, text_buf);
-			ui_pop();
+#if CONFIG_PACKET
+			if (text_inline)
+				text_inline = false;	// OK sends the line; the box closes and the terminal stays
+			else
+#endif
+				ui_pop();
 			if (text_done != NULL)
 				text_done();
 		}
@@ -2473,6 +2531,48 @@ static const ui_scr_def_t aprs_to_screen = {
 static const ui_scr_def_t message_text_screen = {
 	.name = "message-text", .flags = 0, .key = text_key_fn, .enter = text_enter, .draw = text_draw,
 };
+#endif
+
+#if CONFIG_PACKET
+// The packet terminal's line entry: "C <call>" connects, "D" drops the link, anything else is a line
+static const ui_scr_def_t packet_text_screen = {
+	.name = "packet-text", .flags = 0, .key = text_key_fn, .enter = text_enter, .draw = text_draw,
+};
+
+void ui_packet_text_open(void)
+{
+	text_open(ui_packet_text, UI_PKT_TEXT_MAX, SCR_PACKET_TEXT);
+	text_done = ui_packet_text_kept;
+}
+
+// The terminal's inline line entry: the same T9 editor on SCR_PACKET, drawn at the bottom of the terminal
+void ui_packet_text_inline_open(void)
+{
+	text_setup(ui_packet_text, UI_PKT_TEXT_MAX, SCR_PACKET_TEXT);
+	text_done = ui_packet_text_kept;
+	ui_packet_text[0] = '\0';
+	text_inline = true;
+	text_enter();
+	ui_dirty();
+}
+
+bool ui_packet_text_inline_active(void)
+{
+	return text_inline;
+}
+
+bool ui_packet_text_inline_key(const input_event_t *ev)
+{
+	return text_inline && text_key_fn(ev);
+}
+
+void ui_packet_text_inline_cancel(void)
+{
+	if (text_inline) {
+		text_inline = false;
+		ui_dirty();
+	}
+}
 #endif
 
 #endif
@@ -5744,7 +5844,7 @@ static const char *about_text(void)
 	// wider than the display and the release wrapped without its label. A release: its name, then the commit it was
 	// built from; any other build: the commit alone
 	sb_str(&b, TR(ABOUT_BODY_FIRMWARE, "Firmware: "));
-	sb_str(&b, "RadioFoundry\n");
+	sb_str(&b, "RadioFoundry-Packet\n");
 	if (RFOUNDRY_RELEASE[0] != '\0') {
 		sb_str(&b, TR(ABOUT_BODY_RELEASE, "Release: "));
 		sb_str(&b, RFOUNDRY_RELEASE);
@@ -5829,7 +5929,7 @@ static void about_draw(void)
 
 static bool about_key(const input_event_t *ev)
 {
-	return text_page_key(ev, &about_first, about_max);
+	return ui_text_page_key(ev, &about_first, about_max);
 }
 
 static const ui_scr_def_t about_screen = {
@@ -6605,9 +6705,57 @@ void ui_crash_tick(uint32_t now_ms)
 
 // ======================= Tools =======================
 
-// Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
-// user guide) is the same everywhere. A build without diagnostics skips 7, and one without satellite skips 9.
-enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_ROOMS, T_COUNT };
+// Tools. The numbered rows up to Satellite number 1-9 by enum position: a build without USB network, SFR or roaming
+// (left out of the enum) moves the tools after them down, and a build without Diagnostics or Satellite leaves that
+// key unused. Packet takes the next number after the numbered tools, and has no key when 1-9 are filled. Rooms and a
+// waiting zone offer share key 0: the offer takes 0 while it waits (Rooms has no key then); otherwise Rooms is 0, also
+// on a build without Zone Share. Both rows follow Packet, with the waiting offer ahead of Rooms.
+enum { T_SCAN, T_POSITION, T_HOTSPOT,
+#if USB_NET_UI
+       T_USB_NET,
+#endif
+#if CONFIG_SFR
+       T_SFR,
+#endif
+#if CONFIG_DMR_ROAMING
+       T_ROAM,
+#endif
+       T_DIAG, T_APRS, T_SATELLITE,
+#if CONFIG_PACKET
+       T_PACKET,
+#endif
+#if CONFIG_ZONE_SHARE
+       T_ZONE_OFFER,
+#endif
+#if CONFIG_YSF
+       T_ROOMS,
+#endif
+       T_COUNT };
+
+// The keypad number of tool i: 1-9 for a row with a digit, 10 for key 0, or 0 for no key
+static uint16_t tools_key(uint16_t i)
+{
+#if CONFIG_ZONE_SHARE
+	if (i == T_ZONE_OFFER)
+		return 10u;		// '0' while it waits
+#endif
+#if CONFIG_YSF
+	if (i == T_ROOMS) {
+#if CONFIG_ZONE_SHARE
+		if (offer_waiting())
+			return 0u;	// the waiting offer has the 0
+#endif
+		return 10u;		// '0'
+	}
+#endif
+#if CONFIG_PACKET
+	if (i == T_PACKET) {
+		uint16_t n = (uint16_t)(i + 1u);
+		return n <= 9u ? n : 0u;	// key 0 stays the offer's and Rooms'
+	}
+#endif
+	return (uint16_t)(i + 1u);
+}
 
 // A tool this build doesn't have is left out of the list
 static bool tool_shown(uint16_t i)
@@ -6616,34 +6764,42 @@ static bool tool_shown(uint16_t i)
 	if (i == T_ZONE_OFFER)
 		return offer_waiting();	// 0 on the keypad: only while another radio's zone waits
 #endif
-	return (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE) &&
-	       (i != T_ROOMS || CONFIG_YSF);
+	return (i != T_DIAG || CONFIG_DIAG) && (i != T_SATELLITE || CONFIG_SATELLITE_TLE);
 }
 
-static uint16_t tools_last;	// the highest tool's number, found on each count (the list counts before the hint)
+static uint16_t tools_last;	// the highest tool key 1-9 shown, found on each count (the list counts before the hint)
+static bool tools_zero;	// a shown row has key 0 (Rooms, or the waiting offer)
 
 static uint16_t tools_count(void)
 {
 	uint16_t n = 0, last = 0;
+	bool zero = false;
 	for (uint16_t i = 0; i < T_COUNT; i++) {
 		if (tool_shown(i)) {
 			n++;
-			last = (uint16_t)(i + 1u);
+			uint16_t key = tools_key(i);
+			if (key == 10u)
+				zero = true;
+			else if (key >= 1u && key <= 9u && key > last)
+				last = key;
 		}
 	}
 	tools_last = last;
+	tools_zero = zero;
 	return n;
 }
 
-// The hint names the last number ("1-9 open"): the highest tool this radio has, from the keys and the translated rest
+// The hint gives the key range shown ("0-7 open", or "1-7 open" when no row has key 0), from the keys and the
+// translated rest
 static const char *tools_hint(void)
 {
 	static char hint[24];
 	uint16_t last = tools_last;
 	sbuf_t b;
 	sb_init(&b, hint, sizeof hint);
-	sb_str(&b, "1-");
-	sb_chr(&b, (char)('0' + (last < 9 ? last : 9)));	// "1-9": the zone offer's 0 isn't named
+	sb_chr(&b, tools_zero ? '0' : '1');
+	sb_chr(&b, '-');
+	sb_chr(&b, (char)('0' + (last < 9 ? last : 9)));
 	sb_str(&b, TR(TOOLS_HINT_OPEN_BACK, " open  Back"));
 	return hint;
 }
@@ -6661,25 +6817,32 @@ static uint16_t tools_row(uint16_t row)
 static void tools_item(uint16_t row, ui_item_t *it)
 {
 	static const tr_id_t names[] = { TRN(WORD_SCAN, "Scan"), TRN(TITLE_POSITION, "Position"), TRN(TITLE_HOTSPOT, "Hotspot"),
-					 TRN(TOOLS_ROW_USB_NETWORK, "USB network"), TRN(TOOLS_ROW_SFR, "Single-freq repeater"),
-					 TRN(TITLE_ROAMING, "Roaming"), TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
-					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received"),
-					 TRN(WX_TITLE, "Rooms") };
+#if USB_NET_UI
+					 TRN(TOOLS_ROW_USB_NETWORK, "USB network"),
+#endif
+#if CONFIG_SFR
+					 TRN(TOOLS_ROW_SFR, "Single-freq repeater"),
+#endif
+#if CONFIG_DMR_ROAMING
+					 TRN(TITLE_ROAMING, "Roaming"),
+#endif
+					 TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
+					 TRN(SATELLITE_2, "Satellite"),
+#if CONFIG_PACKET
+					 TRN(PKT_TITLE, "Packet"),
+#endif
+#if CONFIG_ZONE_SHARE
+					 TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received"),
+#endif
+#if CONFIG_YSF
+					 TRN(WX_TITLE, "Rooms")
+#endif
+	};
 	uint16_t i = tools_row(row);
 	if (i >= T_COUNT)
 		return;
 	str_copy(it->label, sizeof it->label, tr(names[i]));
-	uint16_t num = (uint16_t)(i + 1u);	// the tool's own number, not its row (see the enum)
-#if CONFIG_YSF
-	// Rooms takes the 0 while no zone offer waits for it (the offer is the rarer and the shorter-lived)
-	if (i == T_ROOMS) {
-#if CONFIG_ZONE_SHARE
-		num = offer_waiting() ? 0u : 10u;
-#else
-		num = 10u;
-#endif
-	}
-#endif
+	uint16_t num = tools_key(i);	// fixed keys: Rooms and the offer share 0, Packet follows the numbered tools
 	item_num(it, num);
 	sbuf_t b;
 	sb_init(&b, it->value, sizeof it->value);
@@ -6706,33 +6869,44 @@ static void tools_item(uint16_t row, ui_item_t *it)
 		it->flags |= UI_ITEM_DIM;
 #endif
 		break;
-	case T_USB_NET:
 #if USB_NET_UI
+	case T_USB_NET:
 		sb_str(&b, hostlink_network_mode() ? TR(TOOLS_VALUE_USB_NETWORK, "Network") :
 			TR(TOOLS_VALUE_USB_SERIAL, "Serial"));
-#else
-		it->flags |= UI_ITEM_DIM;
-#endif
 		break;
+#endif
+#if CONFIG_SFR
 	case T_SFR:
-		if (!CONFIG_SFR)
-			it->flags |= UI_ITEM_DIM;
 		break;
-	case T_ROAM:
-#if CONFIG_DMR_ROAMING
-		sb_str(&b, ui_view()->roam.zone_on ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
-#else
-		it->flags |= UI_ITEM_DIM;
 #endif
+#if CONFIG_DMR_ROAMING
+	case T_ROAM:
+		sb_str(&b, ui_view()->roam.zone_on ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
 		break;
+#endif
 	case T_APRS:
 		if (!CONFIG_APRS)
 			it->flags |= UI_ITEM_DIM;
 		break;
+#if CONFIG_YSF
 	case T_ROOMS:
 		if (ui_view()->ch.mode != RADIO_MODE_YSF)
 			it->flags |= UI_ITEM_DIM;	// a YSF channel's: OK says so
 		break;
+#endif
+#if CONFIG_PACKET
+	case T_PACKET: {
+		pkt_status_t ps;
+		pkt_get_status(&ps);
+		if (!ps.enabled)
+			sb_str(&b, TR(VALUE_OFF, "Off"));
+		else if (ps.peer[0] != '\0')
+			sb_str(&b, ps.peer);
+		else
+			sb_str(&b, TR(PKT_STATE_READY, "Ready"));
+		break;
+	}
+#endif
 #if CONFIG_ZONE_SHARE
 	case T_ZONE_OFFER: {
 		ui_zone_offer_t o;
@@ -6763,13 +6937,26 @@ static void tools_select(uint16_t row, bool hold)
 		break;
 	case T_POSITION: ui_push(CONFIG_GPS_SKY ? SCR_GPS : SCR_INFO, INFO_POSITION); break;
 	case T_HOTSPOT: ui_push(SCR_INFO, INFO_HOTSPOT); break;
+#if USB_NET_UI
 	case T_USB_NET: ui_push(SCR_INFO, INFO_USB_NET); break;
+#endif
+#if CONFIG_SFR
 	case T_SFR: ui_push(SCR_INFO, INFO_SFR); break;
+#endif
 	case T_DIAG: ui_push(SCR_DIAG, 0); break;
+#if CONFIG_DMR_ROAMING
 	case T_ROAM: ui_push(SCR_ROAM, 0); break;
+#endif
 	case T_APRS: ui_push(SCR_APRS, 0); break;
+#if CONFIG_PACKET
+	case T_PACKET: ui_push(SCR_PACKET_CFG, 0); break;
+#endif
+#if CONFIG_ZONE_SHARE
 	case T_ZONE_OFFER: ui_push(SCR_OFFER, 0); break;
+#endif
+#if CONFIG_SATELLITE_TLE
 	case T_SATELLITE: ui_push(SCR_SATELLITE_PASSES, 0); break;
+#endif
 #if CONFIG_YSF
 	case T_ROOMS: ui_rooms_open(); break;
 #endif
@@ -8518,6 +8705,15 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_DIAG] = &diag_screen, [SCR_EMERGENCY] = &emergency_screen, [SCR_SCAN] = &scan_screen,
 	[SCR_ROAM] = &roam_screen, [SCR_APRS] = &ui_aprs_screen, [SCR_APRS_HEARD] = &ui_aprs_heard_screen,
 	[SCR_APRS_STATION] = &ui_aprs_station_screen,
+	[SCR_APRS_INBOX] = &ui_aprs_inbox_screen, [SCR_APRS_OUTBOX] = &ui_aprs_outbox_screen,
+	[SCR_APRS_OUT_MSG] = &ui_aprs_out_msg_screen,
+#if CONFIG_PACKET
+	[SCR_PACKET] = &ui_packet_screen, [SCR_PACKET_TEXT] = &packet_text_screen,
+	[SCR_PACKET_STATUS] = &ui_packet_status_screen,
+	[SCR_PACKET_CFG] = &ui_packet_cfg_screen, [SCR_PACKET_HEARD] = &ui_packet_heard_screen,
+	[SCR_PACKET_INBOX] = &ui_packet_inbox_screen, [SCR_PACKET_OUTBOX] = &ui_packet_outbox_screen,
+	[SCR_PACKET_MAIL] = &ui_packet_mail_screen,
+#endif
 	[SCR_ABOUT] = &about_screen,
 #if CONFIG_POSITION
 	[SCR_FIXED_POS] = &ui_fixed_pos_screen,

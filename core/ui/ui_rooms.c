@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // Rooms (docs/spec/ysf.md 9): the node this YSF channel hears, the room it is in, connect and disconnect,
 // the room list a page at a time, a search. Every command is a short transmission the radio core keys (refused as
 // PTT would be); the node's reply comes in its own time, so the screens show what was asked until it answers.
@@ -8,18 +9,12 @@
 // quick settings tile 3 on a YSF channel, or a key set to Rooms
 #include "config.h"
 #if CONFIG_YSF	// the whole file
-#include <string.h>
 #include "ui_nav.h"
 #include "fmt.h"
 #include "i18n.h"
 
 #define WX_WAIT_MS	8000u	// no reply this long after a command: "No answer"
 #define WX_ID_DIGITS	5
-#define WEAK		__attribute__((weak))
-
-WEAK bool ui_svc_ysf_wx(uint8_t cmd, uint32_t arg, const char *text) { (void)cmd; (void)arg; (void)text; return false; }
-WEAK void ui_svc_ysf_wx_state(radio_ysf_wx_t *out) { memset(out, 0, sizeof *out); out->asked_cmd = YSF_WX_NONE; }
-WEAK bool ui_svc_ysf_wx_room(uint8_t i, ysf_wx_room_t *out) { (void)i; (void)out; return false; }
 
 static radio_ysf_wx_t wx;		// the radio's state, read at each draw
 static char body[48];			// the body line of whichever page is drawn (one at a time)
@@ -53,7 +48,7 @@ static bool no_answer(void)
 static bool send(uint8_t cmd, uint32_t arg, const char *text)
 {
 	wx_read();
-	if (ui_view()->ch.mode != RADIO_MODE_YSF || !ui_svc_ysf_wx(cmd, arg, text)) {
+	if (!ui_svc_ysf_wx(cmd, arg, text)) {
 		ui_toast(TR(WX_TOAST_YSF_ONLY, "Rooms: on a YSF channel"));
 		return false;
 	}
@@ -78,9 +73,9 @@ static uint16_t wx_count(void)
 
 static void wx_item(uint16_t i, ui_item_t *it)
 {
-	static const tr_id_t labels[WX_COUNT] = { TRN(WX_ROW_REFRESH, "Refresh"), TRN(WX_LABEL_NODE, "Node"),
+	static const tr_id_t labels[WX_COUNT] = { TRN(WX_ROW_REFRESH, "Refresh"), TRN(PKT_TITLE_NODE, "Node"),
 		TRN(WX_LABEL_ROOM, "Room"), TRN(WX_LABEL_ROOM_ID, "Room ID"), TRN(WX_ROW_CONNECT, "Connect"),
-		TRN(WX_ROW_DISCONNECT, "Disconnect"), TRN(WX_ROW_ROOMS, "Rooms"),
+		TRN(WX_ROW_DISCONNECT, "Disconnect"), TRN(WX_TITLE_ROOMS, "Rooms"),
 #if CONFIG_CHANNEL_EDIT
 		TRN(WX_ROW_SEARCH, "Search"),
 #endif
@@ -95,7 +90,7 @@ static void wx_item(uint16_t i, ui_item_t *it)
 				  wx.asked_cmd == YSF_WX_DISCONNECT))
 			sb_str(&b, TR(WX_VALUE_WAITING, "Waiting..."));
 		else if (no_answer())
-			sb_str(&b, TR(WX_VALUE_NO_ANSWER, "No answer"));
+			sb_str(&b, TR(DATA_STATE_NO_ANSWER, "No answer"));
 		else if (wx.serial == 0)
 			sb_str(&b, "-");	// not asked yet
 		else
@@ -125,8 +120,14 @@ static void wx_item(uint16_t i, ui_item_t *it)
 		}
 		break;
 	case WX_ROOMS:
-		if (wx.rooms_total && !wx.search)
+		if (wx.rooms_total && !wx.search) {
+			sb_str(&b, TEXT_ALT_OPEN);
 			sb_u32(&b, wx.rooms_total, 1);
+			sb_str(&b, wx.rooms_total == 1 ? TR(WX_VALUE_ROOM, " room") : TR(WX_VALUE_ROOMS, " rooms"));
+			sb_str(&b, TEXT_ALT_NEXT);
+			sb_u32(&b, wx.rooms_total, 1);
+			sb_str(&b, TEXT_ALT_CLOSE);
+		}
 		break;
 	default:
 		break;
@@ -216,7 +217,7 @@ static const char *wx_body(void)
 	if (!wx.serial || !wx.node_call[0])
 		return NULL;	// the node's callsign once it answered, else no line
 	sb_init(&b, body, sizeof body);
-	sb_str(&b, TR(WX_BODY_NODE, "Node: "));
+	sb_str(&b, TR(PKT_STATUS_NODE, "Node: "));
 	sb_str(&b, wx.node_call);
 	return body;
 }
@@ -261,9 +262,16 @@ static void rooms_item(uint16_t i, ui_item_t *it)
 	sb_init(&b, it->label, sizeof it->label);
 	sb_str(&b, r.name[0] ? r.name : r.id);
 	sb_init(&b, it->value, sizeof it->value);
+	sb_str(&b, TEXT_ALT_OPEN);
 	sb_str(&b, r.id);
 	sb_chr(&b, ' ');
 	sb_u32(&b, r.users, 1);
+	sb_str(&b, r.users == 1 ? TR(WX_VALUE_USER, " user") : TR(WX_VALUE_USERS, " users"));
+	sb_str(&b, TEXT_ALT_NEXT);
+	sb_str(&b, r.id);
+	sb_chr(&b, ' ');
+	sb_u32(&b, r.users, 1);
+	sb_str(&b, TEXT_ALT_CLOSE);
 }
 
 static void rooms_select(uint16_t i, bool hold)
@@ -299,14 +307,14 @@ static const char *rooms_body(void)
 	if (waiting())
 		sb_str(&b, TR(WX_BODY_WAITING, "Waiting for the node..."));
 	else if (no_answer())
-		sb_str(&b, TR(WX_VALUE_NO_ANSWER, "No answer"));
+		sb_str(&b, TR(DATA_STATE_NO_ANSWER, "No answer"));
 	else if (!wx.rooms)
 		sb_str(&b, wx.search ? TR(WX_BODY_NOTHING_FOUND, "Nothing found") : TR(WX_BODY_NO_LIST, "No list yet"));
 	else {
 		sb_u32(&b, wx.rooms_first, 1);
 		sb_chr(&b, '-');
 		sb_u32(&b, (uint32_t)wx.rooms_first + wx.rooms - 1u, 1);
-		sb_str(&b, TR(WX_BODY_OF, " of "));
+		sb_str(&b, TR(PART_OF, " of "));
 		sb_u32(&b, wx.rooms_total, 1);
 	}
 	return body;

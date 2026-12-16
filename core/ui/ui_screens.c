@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // Home, quick settings and the boot splash, laid out from the display size (docs/ux/information-architecture.md 3, 5;
 // docs/ux/wireframes). Regions top to bottom: status strip, place, talk target, activity, hint row.
 #include <string.h>
@@ -426,7 +427,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 #endif
 	switch (st) {
 	case RS_RX: word = "RX"; pbg = ui_col.rx; pfg = ui_col.pill_dark_fg; break;
-	case RS_TX: word = v->aprs_tx ? "TX APRS" : "TX"; pbg = ui_col.tx; break;
+	case RS_TX: word = v->packet_tx ? "TX PCKT" : v->aprs_tx ? "TX APRS" : "TX"; pbg = ui_col.tx; break;
 	case RS_TX_DENIED: word = TR(TOP_STATE_NO_TX, "NO TX"); pbg = ui_col.warn; pfg = ui_col.pill_dark_fg; break;
 	default: break;
 	}
@@ -736,6 +737,15 @@ static const char *key_names(const char *text, char *out, size_t cap, bool hint)
 	return out;
 }
 
+// The hint bar's background from y down (and its line on a 1 bpp panel)
+static void hint_bar(int y)
+{
+	int w = gfx_width();
+	gfx_fill(0, y, w, gfx_height() - y, ui_col.hint_bg);
+	if (gfx_bpp() == 1)
+		gfx_hline(0, y, w, ui_col.line);
+}
+
 // The hint row. Hints are groups separated by two spaces ("OK open  # more  Back"); the group for the Back key
 // ("Back", "Back keeps", ...) is pinned to the right edge, under the key, and the others run from the left. A hint may
 // hold text alternates (font.h): the longest form that fits is used. A toast is centered; one too long for the row
@@ -791,9 +801,7 @@ void ui_draw_hint(const char *text, bool toast)
 		}
 		return;
 	}
-	gfx_fill(0, L->hint_y, w, gfx_height() - L->hint_y, bg);
-	if (gfx_bpp() == 1)
-		gfx_hline(0, L->hint_y, w, ui_col.line);
+	hint_bar(L->hint_y);
 	// The longest alternate whose groups fit side by side (or the shortest there is)
 	char form[64], left[64], right[24];
 	bool more = true;
@@ -1295,47 +1303,40 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 		return;
 	}
 	bool pw_temp = (v->temp & RADIO_TEMP_POWER) != 0;
-	if (v->ch.mode == RADIO_MODE_P25) {
-		// No sub-audio tone, always 12.5 kHz, no FM squelch: the power, then the NAC heard (F7E: any)
+	if (v->ch.mode == RADIO_MODE_P25 || v->ch.mode == RADIO_MODE_YSF || v->ch.mode == RADIO_MODE_NXDN) {
+		// No sub-audio tone, no FM squelch: the power, then the mode's own detail
 		if (pw_temp)
 			x = gfx_text(f, x, y, GLYPH_DOT, ui_col.warn);
 		x = gfx_text(f, x, y, ui_power_name(v->power, v->ch.tx_hz), pw_temp ? ui_col.warn : ui_col.fg) + f->w;
+		if (v->ch.mode == RADIO_MODE_P25) {
 #if CONFIG_P25
-		sb_init(&b, buf, sizeof buf);
-		sb_str(&b, "NAC ");
-		sb_hex(&b, v->p25.rx_nac, 3);
-		if (x + gfx_text_width(f, buf) <= w)
-			gfx_text(f, x, y, buf, ui_col.fg);
+			// The NAC heard (F7E: any)
+			sb_init(&b, buf, sizeof buf);
+			sb_str(&b, "NAC ");
+			sb_hex(&b, v->p25.rx_nac, 3);
+			if (x + gfx_text_width(f, buf) <= w)
+				gfx_text(f, x, y, buf, ui_col.fg);
 #endif
-		return;
-	}
-	if (v->ch.mode == RADIO_MODE_YSF) {
-		// The same for YSF: the power and the DG-ID heard (00: every one)
-		if (pw_temp)
-			x = gfx_text(f, x, y, GLYPH_DOT, ui_col.warn);
-		x = gfx_text(f, x, y, ui_power_name(v->power, v->ch.tx_hz), pw_temp ? ui_col.warn : ui_col.fg) + f->w;
+		} else if (v->ch.mode == RADIO_MODE_YSF) {
 #if CONFIG_YSF
-		sb_init(&b, buf, sizeof buf);
-		sb_str(&b, "RX DG ");
-		sb_u32(&b, v->ysf.rx_dgid, 2);
-		if (x + gfx_text_width(f, buf) <= w)
-			gfx_text(f, x, y, buf, ui_col.fg);
+			// The DG-ID heard during a call, else the one set (00: every one)
+			sb_init(&b, buf, sizeof buf);
+			sb_str(&b, "RX DG ");
+			sb_u32(&b, (v->ysf.flags & RADIO_YSF_RX) != 0 ? v->ysf.dgid : v->ysf.rx_dgid, 2);
+			if (x + gfx_text_width(f, buf) <= w)
+				gfx_text(f, x, y, buf, ui_col.fg);
 #endif
-		return;
-	}
-	if (v->ch.mode == RADIO_MODE_NXDN) {
-		// The same for NXDN: the power, the RAN sent and the rate
-		if (pw_temp)
-			x = gfx_text(f, x, y, GLYPH_DOT, ui_col.warn);
-		x = gfx_text(f, x, y, ui_power_name(v->power, v->ch.tx_hz), pw_temp ? ui_col.warn : ui_col.fg) + f->w;
+		} else {
 #if CONFIG_NXDN
-		sb_init(&b, buf, sizeof buf);
-		sb_str(&b, "RAN ");
-		sb_u32(&b, v->nxdn.tx_ran, 1);
-		sb_str(&b, (v->nxdn.flags & RADIO_NXDN_9600) != 0 ? " 9600" : " 4800");
-		if (x + gfx_text_width(f, buf) <= w)
-			gfx_text(f, x, y, buf, ui_col.fg);
+			// The RAN sent and the rate
+			sb_init(&b, buf, sizeof buf);
+			sb_str(&b, "RAN ");
+			sb_u32(&b, v->nxdn.tx_ran, 1);
+			sb_str(&b, (v->nxdn.flags & RADIO_NXDN_9600) != 0 ? " 9600" : " 4800");
+			if (x + gfx_text_width(f, buf) <= w)
+				gfx_text(f, x, y, buf, ui_col.fg);
 #endif
+		}
 		return;
 	}
 	sb_init(&b, buf, sizeof buf);
@@ -2004,6 +2005,15 @@ static void draw_t3_other(const radio_view_t *v, int y)
 }
 #endif
 
+// No call heard yet: centered in Home's activity region
+static void draw_no_calls_heard(const font_t *sm, int y)
+{
+	int w = gfx_width();
+	char fit[48];
+	gfx_text_fit(sm, TR(EMPTY_NO_CALLS_HEARD, "No calls heard yet"), w, fit, sizeof fit);
+	gfx_text(sm, (w - gfx_text_width(sm, fit)) / 2, y + (ui_layout.activity_h - sm->h) / 2, fit, ui_col.dim);
+}
+
 // Activity on Home, DMR idle: the last call heard. Two lines where they fit (the caller, then where and when), else
 // one line where the caller's name gives way first: "Joe Smith" / "TG 91, 11s ago", or "Joe Smith  TG 91 11s ago"
 static void draw_last_heard(const radio_view_t *v, const ui_state_t *s, int y)
@@ -2014,8 +2024,7 @@ static void draw_last_heard(const radio_view_t *v, const ui_state_t *s, int y)
 	char who[24], where[48], fit[48];
 	sbuf_t b;
 	if (d->last_ms == 0) {
-		gfx_text(sm, 0, y + (ui_layout.activity_h - sm->h) / 2, TR(EMPTY_NO_CALLS_HEARD, "No calls heard yet"),
-			ui_col.dim);	// centered
+		draw_no_calls_heard(sm, y);
 		return;
 	}
 	sb_init(&b, who, sizeof who);
@@ -2086,8 +2095,7 @@ static void draw_last_heard_ysf(const ui_state_t *s, int y)
 	sbuf_t b;
 
 	if (s->ysf_last_ms == 0) {
-		gfx_text(sm, 0, y + (ui_layout.activity_h - sm->h) / 2, TR(EMPTY_NO_CALLS_HEARD, "No calls heard yet"),
-			ui_col.dim);
+		draw_no_calls_heard(sm, y);
 		return;
 	}
 	sb_init(&b, who, sizeof who);
@@ -2277,10 +2285,10 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
 // A P25, NXDN or YSF call coming in (air_call): whether one is heard now, and its fields. YSF names its caller by
 // callsign (call, "" until heard) and its target by DG-ID: dgid >= 0
 typedef struct {
-	bool played, enc, unit;
+	bool played, enc, unit, data;
 	uint32_t src, dst;
 #if CONFIG_YSF
-	bool not_dn, data;
+	bool not_dn;
 	uint8_t sub;		// RADIO_YSF_SUB_*
 	const char *call;
 	int16_t dgid;
@@ -2289,6 +2297,37 @@ typedef struct {
 	uint16_t bearing;
 #endif
 } air_call_t;
+
+#if CONFIG_YSF
+// Home's activity during a played YSF call where there is room: caller large, then the DG-ID heard (and distance when
+// known), then the signal. Same hierarchy as the DMR receive screen
+static void draw_ysf_call(const radio_view_t *v, const air_call_t *c, const font_t *sm, int y, int w)
+{
+	const ui_layout_t *L = &ui_layout;
+	char buf[64], fit[48];
+	sbuf_t b;
+
+	sb_init(&b, buf, sizeof buf);
+	sb_ysf_caller(&b, c->sub, c->call);
+	const font_t *big = gfx_text_width(L->large, buf) <= w ? L->large : L->medium;
+	gfx_text_fit(big, buf, w, fit, sizeof fit);
+	gfx_text(big, 0, y, fit, ui_col.fg);
+	y += big->h;
+	sb_init(&b, buf, sizeof buf);
+	sb_str(&b, "RX DG ");
+	sb_u32(&b, c->dgid >= 0 ? (uint32_t)c->dgid : 0u, 2);
+	int cw = gfx_text(sm, 0, y, buf, ui_col.dim);
+	if (c->range)
+		ysf_range(sm, y, w - cw - sm->w, c->dist_m, c->bearing, ui_col.rx);
+	y += sm->h;
+	sb_init(&b, buf, sizeof buf);
+	sb_i32(&b, v->rssi_dbm);
+	sb_str(&b, " dBm");
+	int tw = gfx_text_width(sm, buf);
+	gfx_text(sm, w - tw, y, buf, ui_col.fg);
+	draw_meter(0, y + sm->h / 4, w - tw - sm->w, sm->h / 2, v->rssi_dbm);
+}
+#endif
 
 static bool air_call(const radio_view_t *v, air_call_t *c)
 {
@@ -2342,23 +2381,17 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
 	char buf[64], fit[48];
 	sbuf_t b;
 
-#if CONFIG_YSF
 	if (!c->played && !c->data) {
-		gfx_text_fit(f, c->enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
+		const char *why = c->enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
+#if CONFIG_YSF
 			c->not_dn ? TR(CALL_WHY_NOT_DN, "Not DN voice: not played") :
 			c->dgid >= 0 ? TR(CALL_WHY_OTHER_DGID, "Other DG-ID: not played") :
-			TR(CALL_WHY_OTHER_TG, "Other TG: not played"), gfx_width(), fit, sizeof fit);
-		gfx_text(f, 0, y, fit, ui_col.warn);
-		return;
-	}
-#else
-	if (!c->played) {
-		gfx_text_fit(f, c->enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
-			TR(CALL_WHY_OTHER_TG, "Other TG: not played"), gfx_width(), fit, sizeof fit);
-		gfx_text(f, 0, y, fit, ui_col.warn);
-		return;
-	}
 #endif
+			TR(CALL_WHY_OTHER_TG, "Other TG: not played");
+		gfx_text_fit(f, why, gfx_width(), fit, sizeof fit);
+		gfx_text(f, 0, y, fit, ui_col.warn);
+		return;
+	}
 #if CONFIG_YSF
 	if (c->call != NULL) {
 		// YSF: what it is and the callsign, at the right how far and which way when its position is known
@@ -2425,6 +2458,13 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 #if CONFIG_AIR
 		air_call_t ac;
 		bool air_rx = air_call(v, &ac);
+#if CONFIG_YSF
+		if (air_rx && ac.call != NULL && (ac.played || ac.data) &&
+		    L->activity_h >= L->large->h + 2 * sm->h) {
+			draw_ysf_call(v, &ac, sm, y, w);
+			break;
+		}
+#endif
 		if (!two && air_rx) {
 			air_call_line(&ac, sm, y);	// one line: who calls says more than the meter
 			break;
@@ -3556,24 +3596,36 @@ static void fit_end(const font_t *f, const char *s, int max_w, char *out, size_t
 // A row's label (left) and value (right, may hold text alternates). The label says what the row is, so it is kept
 // whole whenever it can be: the value gets the room that is left, as the longest of its alternates that fits (an
 // alternate may be empty: the value is left out). Only a label too long even next to the shortest value is shortened:
-// at the end for a preview, else from the middle (gfx_text_fit). Margins shrink to nothing before anything is cut
-static void row_text(const font_t *f, int x, int y, int w, const char *label, const char *value, color_t fg,
+// at the end for a preview, else from the middle (gfx_text_fit). Margins shrink to nothing before anything is cut:
+// a row tries a 4 px right margin for the scroll bar, and gives it back when the whole label needs the room (returns
+// true then, so the scroll bar is 1 px). w is the room available
+static bool row_text(const font_t *f, int x, int y, int w, const char *label, const char *value, color_t fg,
 	color_t vfg, bool preview)
 {
 	char lab[48], val[48];
-	bool more = true;
+	bool more = true, tight = false;
 	int gap = f->w / 2 + 1;
+	int avail = w - 4;
 	int lw = gfx_text_width(f, label);
 	int vw = 0;
 	val[0] = 0;
 	// The longest value alternate that fits next to the whole label (or the shortest one there is)
-	for (int level = 0; value[0] && more; level++) {
-		gfx_text_alt(value, level, val, sizeof val, &more);
-		vw = gfx_text_width(f, val);
-		if (x + lw + (vw ? gap + vw : 0) <= w)
+	for (int pass = 0; pass < 2; pass++) {
+		more = true;
+		vw = 0;
+		val[0] = 0;
+		for (int level = 0; value[0] && more; level++) {
+			gfx_text_alt(value, level, val, sizeof val, &more);
+			vw = gfx_text_width(f, val);
+			if (x + lw + (vw ? gap + vw : 0) <= avail)
+				break;
+		}
+		if (lw <= avail - x - (vw ? vw + gap : 0) || pass == 1)
 			break;
+		avail = w;	// the label matters first: give the margin back
+		tight = true;
 	}
-	int room = w - x - (vw ? vw + gap : 0);
+	int room = avail - x - (vw ? vw + gap : 0);
 	if (lw <= room) {
 		gfx_text(f, x, y, label, fg);
 	} else {
@@ -3584,9 +3636,10 @@ static void row_text(const font_t *f, int x, int y, int w, const char *label, co
 		gfx_text(f, x, y, lab, fg);
 	}
 	if (vw) {
-		int right = x + (lw < room ? lw : room) + gap + vw < w ? 1 : 0;	// a pixel of margin if it is free
-		gfx_text(f, w - vw - right, y, val, vfg);
+		int right = x + (lw < room ? lw : room) + gap + vw < avail ? 1 : 0;	// a pixel of margin if it is free
+		gfx_text(f, avail - vw - right, y, val, vfg);
 	}
+	return tight;
 }
 
 // Where a list's body ends: half the room below y (a message keeps its replies in view), all of it without rows
@@ -3649,6 +3702,7 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 	if (l->count == 0 && l->empty != NULL)
 		wrap_text(f, l->empty, y + 1, y_end, true, ui_col.dim);
 	int pad = (L->row_h - f->h) / 2;
+	bool tight = false;	// a visible row gave the right margin back to keep its label whole
 	for (int r = 0; r < rows && top + r < l->count; r++) {
 		uint16_t i = (uint16_t)(top + r);
 		ui_item_t it;
@@ -3689,13 +3743,27 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 		} else {
 			str_copy(val, sizeof val, it.value);
 		}
-		row_text(f, x, ry + pad, w, it.label, val, fg, vfg, (it.flags & UI_ITEM_PREVIEW) != 0);
+		if (row_text(f, x, ry + pad, w, it.label, val, fg, vfg, (it.flags & UI_ITEM_PREVIEW) != 0))
+			tight = true;
 	}
-	// Scroll marks: more above / below
-	if (top > 0)
-		gfx_fill(w - 3, y, 3, 2, ui_col.dim);
-	if (top + rows < l->count)
-		gfx_fill(w - 3, y + rows * L->row_h - 2, 3, 2, ui_col.dim);
+	// Scroll bar on the right edge: a track with a thumb for the visible rows (1 px when a row gave the margin back)
+	if (l->count > rows) {
+		int track_h = rows * L->row_h - 2;
+		if (track_h > 0) {
+			int ty = y + 1;
+			int bx = tight ? w - 1 : w - 2;
+			gfx_fill(bx, ty, 1, track_h, ui_col.line);
+			int th = track_h * rows / l->count;
+			if (th < 4)
+				th = 4;
+			if (th > track_h)
+				th = track_h;
+			int range = track_h - th;
+			if (range > 0)
+				ty += range * top / (l->count - rows);
+			gfx_fill(tight ? w - 1 : w - 3, ty, tight ? 1 : 3, th, ui_col.dim);
+		}
+	}
 	ui_draw_banner(s);
 	ui_draw_bottom(s, l->hint);
 }
@@ -3889,17 +3957,22 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
 	if (!v->vfo && pos == 3)
 		return QT_TO_VFO;	// a channel's tile 4 copies it to the VFO; the VFO's stays Mode
 	uint8_t kind = v->ch.mode == RADIO_MODE_DMR ? dmr[pos] : fm[pos];
-	if (CONFIG_YSF && v->ch.mode == RADIO_MODE_YSF && kind == QT_TONE)
-		kind = QT_YSF_ROOMS;	// no tones on YSF: tile 3 opens Rooms
-	if (CONFIG_YSF && v->ch.mode == RADIO_MODE_YSF && kind == QT_BANDWIDTH)
-		kind = QT_DGID;		// nor a width: tile 8 is the transmit DG-ID
-	if (CONFIG_YSF && v->ch.mode == RADIO_MODE_YSF && kind == QT_SQUELCH)
-		kind = QT_RX_DGID;	// the squelch doesn't gate YSF (ysf.md 5): tile 2 is the receive DG-ID
-	if (CONFIG_YSF && v->ch.mode == RADIO_MODE_YSF && kind == QT_VOX)
-		return QT_YSF_VOICE;	// VOX is FM's: tile 6 says whether PTT sends DN or VW
-	if (CONFIG_YSF && v->ch.mode == RADIO_MODE_YSF && kind == QT_MONITOR && !v->vfo)
-		return QT_YSF_GPS;	// the monitor opens FM's audio only. The VFO's tile 5 stays TX freq: there it is
-					// in Settings > Location only (ysf.md 5.6)
+#if CONFIG_YSF
+	if (v->ch.mode == RADIO_MODE_YSF) {
+		switch (kind) {
+		case QT_TONE: return QT_YSF_ROOMS;	// no tones on YSF: tile 3 opens Rooms
+		case QT_BANDWIDTH: return QT_DGID;	// nor a width: tile 8 is the transmit DG-ID
+		case QT_SQUELCH: return QT_RX_DGID;	// the squelch doesn't gate YSF (ysf.md 5): tile 2 is the receive DG-ID
+		case QT_VOX: return QT_YSF_VOICE;	// VOX is FM's: tile 6 says whether PTT sends DN or VW
+		case QT_MONITOR:
+			if (!v->vfo)
+				return QT_YSF_GPS;	// the monitor opens FM's audio only. The VFO's tile 5 stays TX freq:
+							// there it is in Settings > Location only (ysf.md 5.6)
+			break;
+		default: break;
+		}
+	}
+#endif
 	if (v->vfo && (kind == QT_MONITOR || kind == QT_PRIVACY))
 		return QT_SPLIT;	// the VFO's TX frequency; Monitor stays on its key, privacy on channels
 	return kind;
@@ -3937,11 +4010,13 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 		[QT_TO_VFO] = TRN(QUICK_LABEL_COPY_TO_VFO, TEXT_ALT_OPEN "Copy to VFO"
 			TEXT_ALT_NEXT "To VFO" TEXT_ALT_CLOSE),
 		[QT_SPLIT] = TRN(QUICK_LABEL_TX_FREQ, TEXT_ALT_OPEN "TX freq" TEXT_ALT_NEXT "TXFreq" TEXT_ALT_CLOSE),
-		[QT_YSF_ROOMS] = TRN(QUICK_LABEL_ROOMS, "Rooms"),
+#if CONFIG_YSF
+		[QT_YSF_ROOMS] = TRN(WX_TITLE, "Rooms"),
 		[QT_DGID] = TRX(QUICK_LABEL_TX_DGID, TEXT_ALT_OPEN "TX DG-ID" TEXT_ALT_NEXT "TX DG" TEXT_ALT_CLOSE),
 		[QT_RX_DGID] = TRX(QUICK_LABEL_RX_DGID, TEXT_ALT_OPEN "RX DG-ID" TEXT_ALT_NEXT "RX DG" TEXT_ALT_CLOSE),
 		[QT_YSF_VOICE] = TRN(QUICK_LABEL_VOICE, "Voice"),
 		[QT_YSF_GPS] = TRN(QUICK_LABEL_SEND_GPS, TEXT_ALT_OPEN "Send GPS" TEXT_ALT_NEXT "GPS TX" TEXT_ALT_CLOSE),
+#endif
 	};
 	uint8_t kind = ui_quick_kind(tile, v);
 	bool editing = s->quick_edit && s->quick_focus == tile;
@@ -4027,10 +4102,10 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 		sb_u32(&b, s->brightness, 1);
 		sb_chr(&b, '%');
 		return true;
+#if CONFIG_YSF
 	case QT_YSF_ROOMS:
 		sb_str(&b, TR(QUICK_VALUE_OPEN, "Open"));
-		return CONFIG_YSF;
-#if CONFIG_YSF
+		return true;
 	case QT_DGID:
 		sb_u32(&b, editing ? s->dgid_edit : v->ysf.tx_dgid, 2);
 		return true;
@@ -4141,8 +4216,10 @@ static void __attribute__((noinline)) draw_quick_tiles(const radio_view_t *v, co
 	// Title row keeps the state pill (P2)
 	int top = ui_draw_top(v, s, TR(QUICK_TITLE, "Quick"), name);
 	int bottom = h;
+	bool two_hints = s->toast == NULL && split_hint == NULL && s->banner.kind == UI_BANNER_NONE &&
+		h >= UI_TALL_PX;
 	if (s->toast != NULL || split_hint != NULL || h >= UI_TALL_PX)
-		bottom = L->hint_y;
+		bottom = L->hint_y - (two_hints ? L->small->h : 0);
 	int gh = bottom - top;
 	const font_t *lf = L->small;
 	const font_t *vf = L->medium;
@@ -4197,8 +4274,17 @@ static void __attribute__((noinline)) draw_quick_tiles(const radio_view_t *v, co
 		ui_draw_hint(s->toast, true);
 	else if (split_hint != NULL)
 		ui_draw_hint(quick_split_hint(v, s, label, sizeof label), false);	// the tiles used label
-	else if (h >= UI_TALL_PX)
-		ui_draw_hint(TR(QUICK_HINT_ALL_SETTINGS, "0 All settings  Hold OK save"), false);
+	else if (h >= UI_TALL_PX) {
+		if (two_hints) {
+			// Two lines: how to save above "0 All settings" and the way out
+			const font_t *hf = L->small;
+			int yh = L->hint_y - hf->h;
+			hint_bar(yh);
+			gfx_text_fit(hf, TR(QUICK_HINT_HOLD_SAVE, "Hold OK save"), w - 2, label, sizeof label);
+			gfx_text(hf, 1, yh, label, gfx_bpp() == 1 ? ui_col.fg : ui_col.dim);
+		}
+		ui_draw_hint(TR(QUICK_HINT_ALL_SETTINGS, "0 All settings  Back"), false);
+	}
 }
 
 void ui_draw_quick(const radio_view_t *v, const ui_state_t *s)

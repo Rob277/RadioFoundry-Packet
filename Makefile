@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2026 Rob277
 ## Firmware build, one tree for every radio:
 ##
 ##   make BOARD=<radio>         -> build/<radio>/rfoundry_<radio>.{elf,bin,map}, plus rfoundry_<radio>_codec.bin when the
@@ -156,6 +157,9 @@ CORE_DIRS += core/stubentry
 endif
 ifeq ($(CONFIG_APRS),y)
 CORE_DIRS += core/aprs
+endif
+ifeq ($(CONFIG_PACKET),y)
+CORE_DIRS += core/packet
 endif
 ifeq ($(CONFIG_AIR),y)
 CORE_DIRS += core/air core/fec

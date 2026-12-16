@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // HDLC framing for 1200 baud packet (docs/spec/aprs.md 4): flags, bit stuffing, the FCS, NRZI. The encoder turns
 // frames into the tone sequence a board's AFSK modulator plays (one bit per symbol, 1 = mark 1200 Hz, 0 = space
 // 2200 Hz); the decoder takes the demodulator's tone decisions and hands back frames whose FCS checks. Bits go out
@@ -13,7 +14,7 @@
 #include "aprs/ax25.h"
 
 #define HDLC_FLAG		0x7Eu
-#define HDLC_FRAME_MIN		(2u * AX25_ADDR_BYTES + 2u + 2u)	// two addresses, control, PID, FCS
+#define HDLC_FRAME_MIN		(2u * AX25_ADDR_BYTES + 1u + 2u)	// two addresses, control, FCS: a UA or RR has no PID
 #define HDLC_BUF_MAX		(AX25_FRAME_MAX + 2u)			// a frame and its FCS
 
 // Tone sequence bits: bit i of the buffer is byte i / 8, bit i % 8 (LSB first)

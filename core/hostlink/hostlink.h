@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // The host link: one task that owns the board's host port (board.host_port: USB CDC-ACM on the STM32 radios, the
 // programming cable's UART on others) and hands its byte stream to one protocol at a time:
 //
@@ -106,6 +107,8 @@ typedef struct {
 	size_t (*output)(uint8_t *buf, size_t max);
 } hostlink_tnc_t;
 void hostlink_set_tnc(const hostlink_tnc_t *tnc);
+// Bytes the host port has delivered since power-on: with the TNC's own counters it says whether a host's
+// frames reach the radio at all (the debug link)
 // Bytes to the host; only from the host link task (the CPS handler, the hotspot, the side protocol)
 size_t hostlink_write(const uint8_t *buf, size_t len);
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // The radio's own settings, kept across power cycles (docs/spec/settings-store.md): where the radio was (zone,
 // channel, VFO), the VFO's settings and the user's preferences. Stored as versioned records appended to a ring of
 // flash sectors (board.flash->map settings area): a record is valid only once its commit word is programmed, so a
@@ -262,6 +263,31 @@ typedef struct {
 	// DMR AES: the end of the MI positions reserved for our overs (dmrAesSeq_t, dmr-voice.md 5.1; appended: an older
 	// record reads 0, no position yet). A restart starts here, past every position sent
 	uint32_t aes_mi_res;
+	// The packet terminal (core/packet, docs/spec/packet.md 8; appended): taken only when pkt_freq_hz is set, else the
+	// defaults (no callsign of its own, 145.100 MHz, no node)
+	uint32_t pkt_freq_hz;	// the packet channel, 0 = never set
+	char pkt_call[7];	// the callsign, upper case, NUL padded
+	uint8_t pkt_flags;	// SETTINGS_PKT_* bits
+	uint8_t pkt_ssid;	// 0-15
+	uint8_t pkt_txdelay;	// preamble before a frame, 10 ms units, 0 = never set (PKT_TXDELAY)
+	uint8_t pkt_paclen;	// information field of one I frame, 0 = never set (PKT_INFO_MAX)
+	uint8_t pkt_n2;		// retries before the link is dropped, 0 = never set (PKT_N2)
+	// The stations heard (the terminal's connect list, core/packet packet.h PKT_HEARD): the newest first, so a station
+	// heard before a power cycle is still in the list. A call is "N0CALL-15", NUL padded, "" = unused; the frame count
+	// is 255 for 255 or more, and the age is not kept (a power cycle ends it)
+	uint8_t pkt_heard_n;	// entries in use, 0..6
+	char pkt_heard_call[6][10];
+	uint8_t pkt_heard_frames[6];
+	// The mailbox (core/packet packet.h PKT_MAIL): the messages RF callers left, the newest first, so one is still
+	// there after a power cycle. A call is "N0CALL-15", NUL padded, "" = unused; the text is NUL padded too
+	uint8_t pkt_mail_n;	// entries in use, 0..4
+	char pkt_mail_call[4][10];
+	char pkt_mail_text[4][41];
+	uint8_t pkt_mail_out;	// bit i set: entry i is outbox mail, for the station in its call field
+	// The node's ID beacon (core/packet packet.h): the interval and the text the operator edits
+	uint16_t pkt_beacon_min;	// minutes between beacons, 1..1440, 0 = never set (10)
+	char pkt_beacon_text[41];	// 40 characters and its NUL, NUL padded
+	uint8_t pkt_reserved2;	// 0
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
@@ -277,6 +303,14 @@ typedef struct {
 #define SETTINGS_CP_RX_EXT		0x02u	// receive past the band table is on (not about the codeplug: the free bit here)
 #define SETTINGS_T3_STUN		0x80u	// t3_stun: a stun is kept (bits 0-6 say on which system)
 #define SETTINGS_T3_KILLED		0x01u	// t3_kill: killed
+// The packet terminal's pkt_flags (core/packet, settings-store.md 3): pkt_freq_hz 0 means the rest was never set
+#define SETTINGS_PKT_NODE	0x01u	// the node answers a connect with its landing page and mailbox
+#define SETTINGS_PKT_STAY	0x02u	// keep packet on after its screens close while a link is up
+#define SETTINGS_PKT_IL2P	0x08u	// the on-air format is IL2P, not AX.25 (core/packet/il2p.c)
+#define SETTINGS_PKT_TNC	0x04u	// the USB port is a KISS modem: the station on the host has the air
+#define SETTINGS_PKT_POWER_SHIFT	4u	// bits 4-6: RF power, 0 = as channel, n = board level n - 1
+#define SETTINGS_PKT_POWER_MASK	0x70u
+#define SETTINGS_PKT_BEACON	0x80u	// send the node's ID beacon
 
 #define SETTINGS_ZONE_JRN_NONE		0u	// zone_jrn_kind
 #define SETTINGS_ZONE_JRN_ADD		1u

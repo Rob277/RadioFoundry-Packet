@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // The UI's behavior (docs/ux/information-architecture.md, docs/spec/ui.md): the navigation stack, the keys with
 // one meaning everywhere (P3), Home, quick settings, banners and interruptions, key lock, Recent. No RTOS: ui.c
 // runs it in the UI task and the host simulator runs it on a PC.
@@ -246,8 +247,14 @@ void ui_pop(void)
 	dirty = true;
 }
 
-void ui_go_home(void)
+bool ui_go_home(void)
 {
+#if CONFIG_PACKET
+	if (ui_packet_back(true)) {
+		return false;	// a packet link is up: the first Home asked
+	}
+	ui_packet_text_inline_cancel();
+#endif
 	cp_question_gone(1);
 	left(1);
 	sp = 0;
@@ -255,6 +262,7 @@ void ui_go_home(void)
 	entry_cancel();
 	update_focus_target();
 	dirty = true;
+	return true;
 }
 
 // --- filtered lists (SF_FILTER): the rows whose label matches the T9 keys typed ---
@@ -568,8 +576,9 @@ void ui_talk(const ui_target_t *t, bool permanent)
 	if (permanent && !ui_svc_talk_to(t->id, !t->group, UI_TALK_PERMANENT)) {
 		// No codeplug writer yet: use it for now and say so
 		if (ui_svc_talk_to(t->id, !t->group, UI_TALK_TEMPORARY)) {
-			ui_go_home();
-			ui_toast(TR(TALK_TOAST_FOR_NOW_ONLY, "For now only: save it in qdmr"));
+			if (ui_go_home()) {
+				ui_toast(TR(TALK_TOAST_FOR_NOW_ONLY, "For now only: save it in qdmr"));
+			}
 		} else {
 			ui_toast(TR(WHY_TALK_TARGET_NOT_IN_BUILD, "Talk target: not in this build"));
 		}
@@ -579,7 +588,9 @@ void ui_talk(const ui_target_t *t, bool permanent)
 		ui_toast(TR(WHY_TALK_TARGET_NOT_IN_BUILD, "Talk target: not in this build"));
 		return;
 	}
-	ui_go_home();
+	if (!ui_go_home()) {
+		return;
+	}
 	sbuf_t b;
 	sb_init(&b, msg, sizeof msg);
 	sb_str(&b, permanent ? TR(TALK_TOAST_DEFAULT_NOW, "Default now: ") : TR(TALK_TOAST_TALKING_TO, "Talking to "));
@@ -1107,8 +1118,9 @@ static void copy_to_vfo(void)
 {
 	switch (ui_svc_vfo_copy(view)) {
 	case VFO_COPY_OK:
-		ui_go_home();
-		ui_toast(TR(VFO_TOAST_COPIED, "Copied to VFO"));
+		if (ui_go_home()) {
+			ui_toast(TR(VFO_TOAST_COPIED, "Copied to VFO"));
+		}
 		break;
 	case VFO_COPY_ALREADY:
 		ui_toast(TR(VFO_TOAST_ALREADY_IN_VFO, "Already in VFO"));
@@ -2032,13 +2044,9 @@ static inline __attribute__((always_inline)) bool list_key(const ui_scr_def_t *d
 			ui_toast(TR(TOAST_NO_ACTIONS_HERE, "No actions here"));
 		return true;
 	case ACT_BACK:
-		if (!press)
+		if (!press || !((d->flags & SF_FILTER) && filter_keys[0]))
 			return false;
-		if ((d->flags & SF_FILTER) && filter_keys[0]) {
-			filter_type(0);	// BACK deletes the last key typed first
-			return true;
-		}
-		ui_pop();
+		filter_type(0);	// BACK deletes the last key typed first
 		return true;
 	default:
 		return false;
@@ -2350,7 +2358,11 @@ void ui_app_key(const input_event_t *ev)
 	// Long * locks only from Home (principles 3): in a menu it would lock the keys mid-task, and in text entry a slow *
 	// is a delete. It unlocks from anywhere (auto lock can lock with a menu open)
 	bool typing = stack[sp].scr == SCR_TEXT || stack[sp].scr == SCR_APRS_TO ||
-		stack[sp].scr == SCR_MESSAGE_TEXT;
+		stack[sp].scr == SCR_MESSAGE_TEXT
+#if CONFIG_PACKET
+		|| stack[sp].scr == SCR_PACKET_TEXT || ui_packet_text_inline_active()
+#endif
+		;
 	bool lock_key = has_quick_key ? (ev->action == ACT_QUICK && ev->gesture == GESTURE_LONG && (sp == 0 || ui_st.locked)) :
 		(ev->action == ACT_BACK && ev->gesture == GESTURE_LONG && ui_st.locked);
 	// A board whose OK hold is held OK locks with long BACK from Home instead (board.lock_on_back)
@@ -2548,7 +2560,13 @@ void ui_app_key(const input_event_t *ev)
 	if (d->flags & SF_LIST) {
 		if (list_key(d, ev))
 			return;
-	} else if (ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS && sp > 0) {
+	}
+	if (ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS && sp > 0) {
+#if CONFIG_PACKET
+		if (ui_packet_back(false)) {
+			return;	// a link is up: the first BACK asked
+		}
+#endif
 		ui_pop();
 		return;
 	}
@@ -2727,6 +2745,9 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
 #if CONFIG_SATELLITE_TLE
 	ui_svc_satellite_poll();
 	ui_satellite_passes_tick();
+#endif
+#if CONFIG_PACKET
+	ui_packet_tick(now_ms);
 #endif
 #if CONFIG_CRASH_SCREEN
 	ui_crash_tick(now_ms);

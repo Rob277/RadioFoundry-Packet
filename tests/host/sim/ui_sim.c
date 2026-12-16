@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // The UI host simulator (ui_sim.h). Everything core/ui needs from the firmware is simulated here: the board
 // descriptor, hal_millis, the radio core (radio_get_view / radio_req_*), the codeplug, the host link and the
 // services other packages own (ui_svc.h; the settings store is the weak one from ui_svc_stub.c).
@@ -12,6 +13,7 @@
 //   mondown ... monup   the monitor key held (FM: the squelch held open)
 //   datatx / dataend    DMR data goes out without PTT (ARS, SMS, IP): the view says TX; it ends
 //   aprstx / aprsend    an APRS RF beacon keys the transmitter / returns to the selected channel
+//   packettx            a packet terminal RF frame keys the transmitter (TX PCKT); aprsend ends it
 //   dtmf:<digits>       during TX: the radio core has sent these DTMF digits (the TX screen's DTMF line)
 //   wait:<ms>           time passes
 //   reboot              power off and on: the screens start over, the settings stay
@@ -538,6 +540,8 @@ static struct {
 	bool no_pos;		// "aprs:nopos": no position of our own (no GPS fix, no fixed position)
 	aprs_cfg_t cfg;
 	uint32_t sent;
+	aprs_outbox_t outbox[APRS_OUTBOX];
+	uint8_t nout;
 } aprs_sim;
 static void aprs_sim_reset(void)
 {
@@ -632,12 +636,48 @@ bool ui_svc_aprs_msg(uint8_t i, aprs_msg_t *out, bool read)
 		aprs_sim.message_read = true;
 	return true;
 }
-bool ui_svc_aprs_msg_delete(uint8_t i)
+bool ui_svc_aprs_msg_delete_match(const char *from, const char *text, uint32_t ms)
 {
-	if (i != 0 || !aprs_sim.message)
+	if (!aprs_sim.message)
+		return false;
+	aprs_msg_t m;
+	if (!ui_svc_aprs_msg(0, &m, false) || m.ms != ms || strcmp(m.from, from) != 0 || strcmp(m.text, text) != 0)
 		return false;
 	aprs_sim.message = false;
 	return true;
+}
+uint8_t ui_svc_aprs_outbox_count(void) { return aprs_sim.off ? 0 : aprs_sim.nout; }
+bool ui_svc_aprs_outbox(uint8_t i, aprs_outbox_t *out)
+{
+	if (aprs_sim.off || i >= aprs_sim.nout)
+		return false;
+	*out = aprs_sim.outbox[i];
+	return true;
+}
+bool ui_svc_aprs_outbox_delete_match(const char *to, const char *text, const char *msgno)
+{
+	for (uint8_t i = 0; i < aprs_sim.nout; i++) {
+		if (strcmp(aprs_sim.outbox[i].to, to) == 0 && strcmp(aprs_sim.outbox[i].text, text) == 0 &&
+		    strcmp(aprs_sim.outbox[i].msgno, msgno) == 0) {
+			memmove(&aprs_sim.outbox[i], &aprs_sim.outbox[i + 1u], (size_t)(aprs_sim.nout - i - 1u) * sizeof aprs_sim.outbox[0]);
+			aprs_sim.nout--;
+			return true;
+		}
+	}
+	return false;
+}
+void ui_svc_aprs_outbox_clear(void) { aprs_sim.nout = 0; }
+static void aprs_sim_sent(const char *to, const char *text, uint8_t flags)
+{
+	if (aprs_sim.nout < APRS_OUTBOX)
+		aprs_sim.nout++;
+	memmove(&aprs_sim.outbox[1], &aprs_sim.outbox[0], (size_t)(aprs_sim.nout - 1u) * sizeof aprs_sim.outbox[0]);
+	aprs_outbox_t *m = &aprs_sim.outbox[0];
+	memset(m, 0, sizeof *m);
+	snprintf(m->to, sizeof m->to, "%s", to);
+	snprintf(m->text, sizeof m->text, "%s", text);
+	m->ms = now_ms;
+	m->state = (flags & APRS_MSG_ACK) ? APRS_OUT_ACKED : APRS_OUT_SENT;
 }
 bool hostlink_request_usb_network(bool network) { usb_net = network; return true; }
 bool hostlink_network_mode(void) { return usb_net; }
@@ -2395,6 +2435,7 @@ bool ui_svc_aprs_send_message(const char *to, const char *text, uint8_t flags)
 	strncpy(sim_rec.last_aprs_to, to, sizeof(sim_rec.last_aprs_to) - 1);
 	strncpy(sim_rec.last_text, text, sizeof(sim_rec.last_text) - 1);
 	sim_rec.last_aprs_flags = flags;
+	aprs_sim_sent(to, text, flags);
 	return true;
 }
 bool ui_svc_radio_check(uint32_t id) { sim_rec.radio_checks++; check_id = id; check_due = now_ms + 800; return true; }
@@ -3332,10 +3373,11 @@ static bool run_token(char *t, char *err, size_t len)
 		advance(1500);
 		return true;
 	}
-	if (strcmp(t, "aprstx") == 0 || strcmp(t, "aprsend") == 0) {
-		bool on = strcmp(t, "aprstx") == 0;
+	if (strcmp(t, "aprstx") == 0 || strcmp(t, "aprsend") == 0 || strcmp(t, "packettx") == 0) {
+		bool on = strcmp(t, "aprsend") != 0;
 		view.state = on ? RS_TX : RS_IDLE;
 		view.aprs_tx = on;
+		view.packet_tx = on && strcmp(t, "packettx") == 0;
 		changed();
 		advance(200);
 		return true;
@@ -3939,6 +3981,9 @@ static bool run_token(char *t, char *err, size_t len)
 		aprs_sim.same_age = strcmp(arg, "sameage") == 0;
 		aprs_sim.empty_text = strcmp(arg, "emptytext") == 0;
 		aprs_sim.long_text = strcmp(arg, "longtext") == 0;
+		if (strcmp(arg, "sent") == 0) {
+			aprs_sim_sent("Q4WXYZ-9", "Hello outbox", APRS_MSG_ACK);
+		}
 		if (strcmp(arg, "heard") == 0) {
 			ui_push(SCR_APRS_HEARD, 0);
 			advance(200);

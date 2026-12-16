@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // The UI task: boot splash, the frame pacing, the backlight, and the glue between the RTOS and the UI's behavior in
 // ui_app.c (which the host simulator runs without an RTOS). Reads the radio view and posts requests; never touches
 // the radio hardware.
@@ -32,10 +33,11 @@
 // needs up to 1720 bytes on the STM32
 // radios, the same on macOS and in CI now that the link order is sorted (gotchas 13.10); the quick screen's tiles and
 // the dual Home's layout table (dual_choose) live in frames of their own to stay below it, as a 4 bpp panel's palette
-// lookup adds 48 bytes under every fill. 516 words (2064 bytes) leave the 208 byte port overhead, the 128 byte margin and 8 bytes.
+// lookup adds 48 bytes under every fill. 516 words (2064 bytes) left the 208 byte port overhead, the 128 byte margin and 8
+// bytes; 576 words add 60 words (240 bytes) for the settings record (stations heard and the mailbox).
 // Every word here is RAM on all radios: raise it only by what the check shows
 #ifndef UI_TASK_STACK_WORDS		// a board may set more (board.mk) for a deeper chain on its platform
-#define UI_TASK_STACK_WORDS	516
+#define UI_TASK_STACK_WORDS	576	// 516 + 60 words (240 bytes) for the settings record
 #endif
 
 #define SPLASH_MS		1000

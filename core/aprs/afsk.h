@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // Bell 202 AFSK, 1200 baud, mark 1200 Hz / space 2200 Hz (docs/spec/aprs.md 4), on PCM samples:
 //   - the modulator turns a tone sequence (hdlc.h) into phase continuous audio at any sample rate; boards that send
 //     PCM to their modulator use it, and the host tests use it to make test signals and WAV files
@@ -41,6 +42,9 @@ size_t afsk_mod(afsk_mod_t *m, const uint8_t *tones, uint32_t nbits, int16_t amp
 
 // A frame the demodulator found (FCS good): bytes without the FCS
 typedef void (*afsk_frame_fn)(const uint8_t *frame, size_t n, void *ctx);
+// One bit decision from a path, for a second framing on the same tones (IL2P, core/packet/packet_il2p.c):
+// path 0 is the audio as received, 1 the high passed one
+typedef void (*afsk_bit_fn)(bool mark, uint8_t path, void *ctx);
 
 #define AFSK_PATHS		2	// the audio as received, and high passed
 
@@ -74,6 +78,8 @@ typedef struct {
 	uint32_t last_at;		// sample count when it was delivered
 	afsk_frame_fn fn;
 	void *ctx;
+	afsk_bit_fn bit_fn;		// also given every bit decision (IL2P)
+	void *bit_ctx;
 	uint32_t samples, bits;		// counters: bits are the received path's
 	uint32_t frames, dups;		// frames delivered, and copies dropped
 } afsk_demod_t;
@@ -81,6 +87,8 @@ typedef struct {
 // False when the rate can't be handled (below 7200 Hz or a correlator over AFSK_WIN_MAX)
 bool afsk_demod_init(afsk_demod_t *d, uint32_t rate, afsk_frame_fn fn, void *ctx);
 void afsk_demod(afsk_demod_t *d, const int16_t *s, size_t n);
+// Every bit decision also goes to fn (NULL: only the HDLC decoders), for a second framing on the same tones
+void afsk_demod_set_bits(afsk_demod_t *d, afsk_bit_fn fn, void *ctx);
 // The HDLC decoders' frames with a bad FCS and aborts, summed over the paths
 uint32_t afsk_demod_fcs_errors(const afsk_demod_t *d);
 uint32_t afsk_demod_aborts(const afsk_demod_t *d);

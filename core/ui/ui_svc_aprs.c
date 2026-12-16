@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // The UI's APRS services over core/aprs (ui_svc_aprs.h)
 #include "config.h"
 #if CONFIG_APRS
@@ -56,8 +57,19 @@ bool ui_svc_aprs_msg(uint8_t i, aprs_msg_t *out, bool read)
 {
 	return read ? aprs_msg(i, out) : aprs_msg_peek(i, out);
 }
-bool ui_svc_aprs_msg_delete(uint8_t i) { return aprs_msg_delete(i); }
+bool ui_svc_aprs_msg_delete_match(const char *from, const char *text, uint32_t ms)
+{
+	return aprs_msg_delete_match(from, text, ms);
+}
 #endif
+
+uint8_t ui_svc_aprs_outbox_count(void) { return aprs_outbox_count(); }
+bool ui_svc_aprs_outbox(uint8_t i, aprs_outbox_t *out) { return aprs_outbox_get(i, out); }
+bool ui_svc_aprs_outbox_delete_match(const char *to, const char *text, const char *msgno)
+{
+	return aprs_outbox_delete_match(to, text, msgno);
+}
+void ui_svc_aprs_outbox_clear(void) { aprs_outbox_clear(); }
 
 #if CONFIG_APRS_RX
 void ui_svc_aprs_msg_poll(void)

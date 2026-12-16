@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // AX.25 UI frames (ax25.h). Written from AX.25 2.2 (TAPR, 1998): 3.12 addresses, 4.3.3.6 UI frames, 3.8 FCS
 #include <string.h>
 #include "aprs/ax25.h"
@@ -171,13 +172,21 @@ bool ax25_decode(const uint8_t *buf, size_t n, ax25_frame_t *f)
 	}
 	f->ndigi = (uint8_t)(naddr - 2u);
 	size_t k = naddr * AX25_ADDR_BYTES;
-	if (k + 2u > n) {
+	if (k + 1u > n) {
 		return false;
 	}
 	f->control = buf[k];
-	f->pid = buf[k + 1u];
-	f->info = buf + k + 2u;
-	f->info_len = (uint16_t)(n - k - 2u);
+	// AX.25 3.4: the PID belongs to the frames that carry information (I frames) and to the UI frame. S frames and
+	// the U frames that only manage the link (SABM, DISC, UA, DM, FRMR) have none: their frame ends after the
+	// control
+	bool pid = (f->control & 0x01u) == 0u || (f->control & 0xEFu) == 0x03u;
+	size_t hdr = pid ? 2u : 1u;
+	if (k + hdr > n) {
+		return false;
+	}
+	f->pid = pid ? buf[k + 1u] : 0;
+	f->info = buf + k + hdr;
+	f->info_len = (uint16_t)(n - k - hdr);
 	return f->info_len <= AX25_INFO_MAX;
 }
 

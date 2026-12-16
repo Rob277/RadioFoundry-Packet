@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2026 Rob277
 """rfoundry_debug: talk to a radio's USB debug link (docs/spec/debuglink.md). Command line tool and Python module
 (tests/hil uses the DebugLink class).
 
@@ -2741,7 +2742,7 @@ def cmd_dump(link, a):
         f.write(data)
     import hashlib
     print(f"{out}: {len(data)} bytes from 0x{addr:08X}, sha256 {hashlib.sha256(data).hexdigest()}")
-    if family in (None, CHIP_STM32F4) and addr < 0x0800C000 and addr >= 0x08000000:
+    if 0x08000000 <= addr < 0x0800C000 and chip_family(link) in (None, CHIP_STM32F4):
         print("note: this holds the proprietary stock bootloader: never commit or publish it")
     return 0
 

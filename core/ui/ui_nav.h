@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Rob277
 // Inside the UI: the navigation stack, the screen table and the helpers the screens share (ui_app.c, ui_menus.c,
 // ui_find.c). Not for other packages.
 #ifndef UI_NAV_H
@@ -38,7 +39,13 @@ typedef enum {
 	SCR_LANGUAGE,			// Settings > Display > Language: every language, those not built dimmed
 	SCR_CP_FOREIGN,			// another firmware's codeplug: what the first edit does with it (ui_svc_codeplug_answer)
 	SCR_APRS_TO,			// destination callsign editor for APRS transmission
+	SCR_PACKET, SCR_PACKET_TEXT,	// the packet terminal, its line entry (core/packet, ui_packet.c)
+	SCR_PACKET_STATUS,		// the node's status page
+	SCR_PACKET_CFG,		// its menu, the stations heard, the inbox and the outbox, and one message read
+	SCR_PACKET_HEARD,
+	SCR_PACKET_INBOX, SCR_PACKET_OUTBOX, SCR_PACKET_MAIL,
 	SCR_APRS_STATION,		// a heard station's actions
+	SCR_APRS_INBOX, SCR_APRS_OUTBOX, SCR_APRS_OUT_MSG,	// APRS messages received, sent, and one sent message read
 	SCR_MESSAGE_TEXT,		// message body editor
 	SCR_MESSAGE_READ,		// a message's whole text, scrolled (the message screen's Full message row)
 	SCR_DATA_SERVICES,		// Settings > Connections > Data services: ARS server, IP gateway (CONFIG_DMR_ARS / _IP_GATEWAY)
@@ -61,6 +68,7 @@ typedef enum {
 #define SF_FIND		0x10u	// digits type the query (Find)
 #define SF_NO_STRIP	0x20u	// no status strip while the radio is idle (About: the owner's call); RX / TX bring it back
 #define SF_HINT_FN	0x40u	// the hint is built when drawn (hint_fn), not a marked text (hint)
+#define UI_APRS_MSG_ARG	0x8000u	// screen arg: an APRS inbox message (SCR_MESSAGE)
 
 typedef struct {
 	uint8_t scr;
@@ -150,7 +158,8 @@ void ui_pop(void);
 // The backlight tests: hold the light at a percent (0-100) against the dim and off times, or -1 to let it go
 void ui_backlight_hold(int16_t percent);
 #endif
-void ui_go_home(void);
+// False when a packet link is active and the first Home only asked first
+bool ui_go_home(void);
 void ui_toast(const char *text);
 // Save temporary channel changes and tell the user why a save cannot start
 bool ui_try_save_channel(void);
@@ -161,6 +170,30 @@ void ui_focus_changed(void);
 // Open the actions for a target (SCR_ACTIONS)
 void ui_open_actions(const ui_target_t *t);
 void ui_aprs_compose(const char *call);
+// A message row of the shared Messages list and the APRS inbox (ui_aprs.c)
+void ui_aprs_msg_row(const char *from, const char *text, uint32_t ms, bool read, ui_item_t *it);
+// A page of text (About, a message): Up / Down and the knob scroll a line; BACK leaves
+bool ui_text_page_key(const input_event_t *ev, uint16_t *first, uint16_t max);
+#if CONFIG_PACKET
+// Tools > Packet (ui_packet.c): the terminal, the line typed into it, and the switch that gives it the channel
+#define UI_PKT_TEXT_MAX		40u
+extern char ui_packet_text[UI_PKT_TEXT_MAX + 1u];
+extern const ui_scr_def_t ui_packet_screen, ui_packet_cfg_screen, ui_packet_heard_screen;
+extern const ui_scr_def_t ui_packet_inbox_screen, ui_packet_outbox_screen, ui_packet_mail_screen;
+extern const ui_scr_def_t ui_packet_status_screen;
+bool ui_packet_enable(void);
+void ui_packet_off(void);
+// BACK or Home on a packet screen: true when it handled the key (asked first, or left the packet screens), false to
+// go on (Home goes Home; BACK pops)
+bool ui_packet_back(bool home);
+void ui_packet_text_open(void);	// the full-screen entry (ui_menus.c)
+void ui_packet_text_inline_open(void);	// the terminal's bottom text box (ui_menus.c)
+bool ui_packet_text_inline_active(void);
+bool ui_packet_text_inline_key(const input_event_t *ev);
+void ui_packet_text_inline_cancel(void);
+void ui_packet_text_kept(void);
+void ui_packet_tick(uint32_t now_ms);
+#endif
 #if CONFIG_CONTACT_EDIT
 // The contact editor on a new contact for t: its ID, type and name (a talkgroup or ID as its name when it has none)
 void ui_new_contact(const ui_target_t *t);
