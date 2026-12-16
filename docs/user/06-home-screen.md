@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Rob277 -->
 
 # The Home Screen
 
@@ -81,6 +82,9 @@ on the air.
 The radio also transmits without PTT on DMR: registration (ARS), text messages, positions, call alerts and their
 answers, and packet data from a computer on USB or serial. While it does, the status line shows TX, the red LED
 lights and Home says SENDING. Data the radio receives shows RX on the status line.
+
+APRS sent on FM shows TX APRS on the status line. The packet terminal's transmissions show TX PCKT. Home says
+SENDING for both, and the red LED lights.
 
 When the radio refuses to transmit, the status line shows NO TX and the LEDs flash red, green, red, green, red, green
 once with the deny tone. On a busy channel there is no tone, and the call you are hearing keeps playing. The screen says why, and the hint row says what to do:

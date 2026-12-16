@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Rob277 -->
 
 # Capabilities
 
@@ -17,6 +18,7 @@ areas and says nothing about menus, screens or keys: the UI is designed in `docs
 | VOX | `VOX` | [radio-features.md](radio-features.md) |
 | Air band AM receive, broadcast FM receive | `AM_RX`, `BCAST_FM` | [airband-and-broadcast.md](airband-and-broadcast.md) |
 | APRS: AFSK positions, status, messages, receive, digipeater, iGate, KISS TNC | `APRS`, `APRS_RX`, `APRS_IGATE` | [aprs.md](aprs.md) |
+| Packet terminal, node, mailbox and outbox, AX.25 and IL2P | `PACKET` | [packet.md](packet.md) |
 
 ## DMR
 

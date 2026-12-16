@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Rob277 -->
 
 # APRS
 
@@ -6,7 +7,7 @@ APRS (Automatic Packet Reporting System) shares your position with other amateur
 The radio sends APRS two ways:
 
 - **On FM**: as 1200 baud AFSK packets on the APRS frequency of your region. The radio leaves your channel for about
-  a second, sends, and comes back.
+  a second, sends, and comes back. Home shows TX APRS while it sends.
 - **Over DMR**: as a position report to an APRS gateway ID (BrandMeister's 310999 by default; it works from any master, but your own master's MCC plus 999 is recommended, for example 204999). This works on DMR
   channels. BrandMeister forwards Motorola (LRRP) and Hytera position reports to APRS, so keep the default LRRP format
   (not UDT). A radio that already saved APRS settings keeps its stored ID: run `aprs set dmr_dst 310999` (US) or
@@ -31,6 +32,7 @@ frequency, your position and its source, and when the next beacon goes out. If t
 | Row | What it does |
 |---|---|
 | Send position now | One position at once |
+| New APRS message | Open the composer for an APRS text message (see [Messages and signaling](10-messages-and-signaling.md#sending-over-aprs)) |
 | Automatic beacons | On: positions go out by themselves (see Triggers) |
 | Frequency | Your region: N America 144.390, Europe 144.800, Australia 145.175, New Zealand 144.575, Japan 144.660, China 144.640 MHz, or Custom. Press OK to step through them. After China, the radio asks for a custom frequency: type the digits (145570 for 145.570 MHz) and press OK. Press OK without typing to keep the custom frequency you set before. Back takes back a digit, then cancels. You can also set the frequency in the Codeplug Editor's APRS table (TX MHz); the radio takes the new frequency at start-up and whenever a codeplug is written. The first time the radio reads a codeplug frequency, after installing or updating the firmware, the radio keeps its own frequency. To use the codeplug frequency, choose that frequency here |
 | Power | As channel: APRS transmits at the radio's current power level. Or pick a level of its own, for example a low one for a nearby digipeater. Dimmed on radios that can't send APRS over the air |
@@ -40,6 +42,8 @@ frequency, your position and its source, and when the next beacon goes out. If t
 | Send via | AFSK (on FM), DMR, or both |
 | KISS on USB | The radio works as a KISS TNC for APRS programs on the computer |
 | Stations heard | Stations the radio heard (radios that can receive APRS), newest first. A station that sent its position shows how far away and which way it was from yours, when the radio has a position too; the age on that row is then the age of that position. Other rows show when the station was last heard. Objects and items a station sends don't count as its position, and a position more than a day old is dropped. Select one and choose Message to fill its callsign |
+| Inbox | APRS messages received, newest first (radios that can receive APRS). Unread messages are highlighted. Select one to read, reply or delete it; hold OK to delete from the list, or press # to compose a reply |
+| Outbox | APRS messages sent from this radio, newest first, with their state: Waiting, Delivered (acknowledged), Sent (no acknowledgment requested) or No ack. Select one to read it; hold OK to delete it, or hold # to clear the outbox |
 | SSID | The number after your callsign (`N0ABC-9`): 0 to 15, 7 by default. **OK** steps up, holding **OK** steps down; 0 sends the callsign alone. See SSID below. Dimmed on radios that can't send APRS over the air |
 
 A firmware built with only one way to send APRS shows only the rows for it. With APRS over DMR only there is no
@@ -100,8 +104,8 @@ On radios that can receive APRS, the radio decodes packets while you listen on t
 the frequency shown in **Frequency** on the APRS page (your region's, 144.390 MHz in North America) in FM, or tune
 the VFO there, and leave the radio on it. If the packets are sent on another frequency, set **Frequency** to Custom
 and enter it first. Heard
-stations go into **Stations heard**, messages to your callsign appear in **Messages** and are acknowledged, and the digipeater (if you
-turned it on) passes packets on. Messages from internet stations (an APRS messaging service, for example) reach you
+stations go into **Stations heard**, messages to your callsign appear in **Messages** and **Tools > APRS > Inbox** and are acknowledged,
+and the digipeater (if you turned it on) passes packets on. Messages from internet stations (an APRS messaging service, for example) reach you
 through a nearby iGate. They appear under the sender's callsign, and the acknowledgment goes back to that sender.
 
 When a message arrives, a banner ("APRS message from &lt;callsign&gt;") appears on the home screen for about 8 seconds.

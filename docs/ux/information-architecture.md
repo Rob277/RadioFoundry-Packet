@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Rob277 -->
 # Information architecture
 
 How the UI is organized: the Home screen, the logical input layer, what each key does in each context, quick settings, the six top-level destinations, settings grouped by intent, and the key maps for the four reference radios. Principles referenced as P1 to P10 are in `principles.md`.
@@ -127,9 +128,11 @@ Large-text mode (accessibility, or chosen by the user) shows only the status str
 | 6 | **Tools** | Scan, Position (GPS), Hotspot, USB network, Single frequency repeater, ID lookup, Signal meter, DTMF, APRS, Registration (ARS), Battery |
 | 7 | **Settings** | Grouped by intent (below), with search |
 
-Each Tools item keeps its number on every radio and build, so a key path such as `SELECT`, `6`, `7` (Diagnostics) is
-the same everywhere. An item a radio may not have goes last (Battery, 9, on a mobile), so commonly used items have no
-gaps.
+The Tools list is numbered; a key path such as `SELECT`, `6`, `7` (Diagnostics) is the same where those tools are
+built. Optional tools left out of the build move the tools after them down, except Rooms and a waiting zone offer,
+which share key 0: the offer takes 0 while it waits (Rooms has no key then), and otherwise Rooms is 0, also without
+Zone Share. Packet is listed before those two: it takes the next number after the numbered tools, and has no key when
+keys 1-9 are filled.
 
 Contacts, Recent and Messages are the "people" side, Zones, Channels and Tools the "radio" side, Settings the preferences. Nothing operational lives only in Settings (P1).
 

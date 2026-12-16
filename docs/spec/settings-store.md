@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The RadioFoundry Authors -->
+<!-- Copyright (c) 2026 Rob277 -->
 
 # Settings store and safe flash writes
 
@@ -54,7 +55,7 @@ record (little endian):
 | 4 | 4 | sequence number, +1 per record (compared modulo 2^32) |
 | 8 | 2 | bits 0-11: layout (`SETTINGS_LAYOUT`, now 1); bits 12-15: the page (2.1) |
 | 10 | 2 | payload length n (at most 236) |
-| 12 | n | payload: the page's bytes of `settings_t` as it is in RAM (fixed-width fields, no padding) |
+| 12 | n | payload: the page's bytes of `settings_t` as it is in RAM (fixed-width fields; padding is 0) |
 | 12 + n | 4 | CRC-32 (IEEE 802.3) of bytes 0 to 11 + n |
 | 252 | 4 | commit word: programmed to 0 last |
 
@@ -71,12 +72,12 @@ page 0's commit word leaves the previous set in force. A slot that doesn't read 
 tried, up to 4 slots per record. No save erases a sector that holds a page of the set in force, or a page this save
 already wrote: the walk passes over such a sector to the next one. When every sector is protected that way the save
 fails, and the set in force stays. Erases go round the ring: 8 sectors (every board's ring today) hold 128 records,
-so with two pages a sector is erased once every 64 saves.
+so with four pages a sector is erased once every 32 saves.
 
 ### 2.1 Pages
 
 `settings_t` is longer than one slot's payload, so it is stored as pages: page k holds bytes `236 * k` on.
-`SETTINGS_PAGES` is the number its size needs (2 now, 412 bytes); the page field allows 16 (3776 bytes). Each page is
+`SETTINGS_PAGES` is the number its size needs (4 now, 748 bytes); the page field allows 16 (3776 bytes). Each page is
 a record with its own length, so `settings_t` grows by appending fields, and a short page fills the fields it has.
 
 | Rule | Why |
@@ -127,9 +128,9 @@ callsign. The own DMR ID is always the codeplug's.
 
 1. **Fields are only appended.** A new field goes at the end, before nothing. Its default comes from
    `settings_defaults()`, which a record written by an older firmware doesn't overwrite.
-2. **No padding.** Members are fixed width and ordered so the compiler adds none. `sizeof` is a multiple of 4, which
-   a static assert checks. Page 1 starts at byte 236 (a field there must not straddle the page boundary; a static
-   assert checks the first page 1 field's offset).
+2. **Fixed width and layout.** All members have fixed width. `sizeof` is 748 and a multiple of 4; static asserts
+   check both. Page 1 starts at byte 236 (a static assert checks the first page 1 field's offset); a field can cross a
+   page boundary. Compiler padding bytes stay 0.
 3. **Reserved bytes stay 0** in records we write. A later firmware may give them a meaning only if 0 means "as
    before".
 4. **`SETTINGS_LAYOUT` is bumped only when a field moves or changes meaning.** Old records are then ignored and the
@@ -177,14 +178,15 @@ callsign. The own DMR ID is always the codeplug's.
 | signaling tones | Page 1, offsets 400-405: `sig_dmr[3]` and `sig_fm[3]`, where the start, end and idle tone sound in DMR and in FM (0 default, 1 off, 2 speaker, 3 on air, 4 speaker + air). Offset 399 is `aprs_cp_freq` ([aprs.md](aprs.md) 11). Older records read these as 0, the radio's own tone. The chains of steps are not here: each event's is its codeplug record (`CODEPLUG_KEY_SIG_BEGIN` + event, [codeplug-settings.md](codeplug-settings.md) 3.3), read at start and on every change, so `settings_t` copies on task stacks stay small. `radio_settings_t.sig_dmr`, `sig_fm`, `sig_hz`, `sig_ms` ([radio-features.md](radio-features.md) 4.3) |
 | Bluetooth | Page 1, offset 406, `bt_off` (was `reserved11[0]`): Settings > Connections > Bluetooth off (`board_bt_enable`, [radio-features.md](radio-features.md) 3.8). 0 = on, as an older record reads. Offset 407 is `reserved11` (0) |
 | DMR AES MI reservation | Page 1, offsets 408-411, appended after `reserved11` (a record from before reads 0): `aes_mi_res`, u32, the end of the MI positions reserved for our AES overs ([dmr-voice.md](dmr-voice.md) 5.1.1). 0 = no position yet: the first AES channel with a key seeds one. Written between overs at first use after power-up and renewed as the reservation runs low. A restore while the radio runs can overwrite it; the radio writes back the in-memory end between overs. A restart before that save or a factory reset can still cause keystream reuse |
+| packet terminal | Appended after `aes_mi_res`: page 1 holds offsets 412-471, page 2 holds 472-707 and page 3 holds 708-747; byte 701 and bytes 746-747 are padding and stay 0. Page 1: `pkt_freq_hz` (u32, the packet channel; 0 = never set), `pkt_call[7]` (the callsign, 6 characters and NUL, upper case), `pkt_flags` (`SETTINGS_PKT_*`: bit 0 node mode, bit 1 stay on while a link is up, bit 2 USB TNC, bit 3 IL2P format, bits 4-6 RF power: 0 = as the channel, n = board level n - 1, bit 7 node ID beacon), `pkt_ssid` (0..15), `pkt_txdelay` (the preamble in 10 ms units, 10..60; 0 = never set, default 30), `pkt_paclen` (the information field of one I frame, 16..128; 0 = never set, default 128), `pkt_n2` (retries before the link drops, 1..15; 0 = never set, default 10), `pkt_heard_n` (entries in use, 0..6) and `pkt_heard_call[6][10]` (offset 429; newest first, calls NUL padded; crosses into page 2). Page 2: the rest of `pkt_heard_call`, `pkt_heard_frames[6]` (frame count, 255 = 255 or more; age not kept), `pkt_mail_n` (entries in use, 0..4), `pkt_mail_call[4][10]`, `pkt_mail_text[4][41]` (the mailbox, newest first; calls and 40-character texts NUL padded) and `pkt_mail_out` (bit i set: entry i is outbox mail, clear: inbox), `pkt_beacon_min` (minutes between node ID beacons, 1..1440; 0 = never set, default 10) and `pkt_beacon_text[41]` (offset 704; 40 characters, NUL padded; crosses into page 3). Page 3: the end of `pkt_beacon_text` and `pkt_reserved2` (0, offset 745). The operator's settings apply only when `pkt_freq_hz` is set; else the packet defaults apply (no callsign of its own, 145.100 MHz, no node), also for an invalid callsign or channel. The heard list and mailbox always load (`packet.md` 1, 4) |
 | crash report | packed into spare bits, so an older record reads as off with no target: the mode (0 off, 1 ask, 2 send at once) in `accent` bits 4-5; the target's codeplug contact number (0 none, else 1..1024, 11 bits) bits 0-5 in `theme` bits 2-7 and bits 6-10 in `updown_home` bits 2-6. `theme` and `updown_home` keep their value in bits 0-1; read and write them through `settings_theme` / `settings_updown_home` and `settings_crash_*` (`settings.h`). Firmware from before reads a `theme` or `updown_home` with these bits as out of range: the dark theme and Up/Down = channel ([crash-log.md](crash-log.md) 5.2) |
 
 All of these are still layout 1: they were appended before any firmware with the settings store shipped. Page 0
 is full: its later fields went into reserved bytes where 0 already meant
 "as before" (`net_flags`, `snmp_rf_manager[3]`, `aprsis_range_km`, `snmp_flags`, `aprsis_port`, `snmp_rf_gap_s`, `aprs_power`, `aprs_cp_path`, `volume`, `vfo_talk_lo`), or the new defaults (`accent`: the filled status strip, a new look on purpose). No reserved byte is left. One-byte
 fields that hold small numbers (`hotspot_allowed`, `usb_mode`) still have free upper bits (`theme` and `updown_home` hold the crash report's target, `updown_home` bit 7 the talk line order;
-`accent` bits 6-7 are free); `vfo_power` does not (its "not set" is 0xFF). New settings are appended to page 1 as
-plain fields; a page 2 follows when page 1 is full (2.1).
+`accent` bits 6-7 are free); `vfo_power` does not (its "not set" is 0xFF). New settings are appended as plain
+fields; the packet fields fill the rest of page 1, all of page 2 and end on page 3 (2.1).
 
 ### 3.0 Who writes, and storage jobs
 

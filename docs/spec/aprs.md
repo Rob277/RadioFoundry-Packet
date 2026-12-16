@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The RadioFoundry Authors -->
+<!-- Copyright (c) 2026 Rob277 -->
 
 # APRS
 
@@ -290,9 +291,9 @@ flag between them, a TX delay of flags before, 3 after), and:
 3. SEND: `board.afsk->tx_start`; at most 6 s.
 4. Back: transmitter off, the user's channel retuned exactly as it was.
 
-While keyed, Home keeps the selected channel on screen. Its status pill says "TX APRS" and its activity says
-"SENDING", without elapsed or remaining TX time. The ordinary status and activity return when the APRS job ends or is
-aborted.
+While keyed, Home keeps the selected channel on screen. Its status pill says "TX APRS", or "TX PCKT" when every
+frame in the job is a packet terminal frame ([packet.md](packet.md) 6). Its activity says "SENDING", without elapsed
+or remaining TX time. The ordinary status and activity return when the APRS job ends or is aborted.
 
 During dual watch, the job temporarily interrupts the watch and sends on APRS's configured frequency regardless of
 which channel is selected or tuned. A call on either receiver defers the job. A second receiver is stopped during the

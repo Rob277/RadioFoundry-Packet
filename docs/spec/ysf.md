@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The RadioFoundry Authors -->
+<!-- Copyright (c) 2026 Rob277 -->
 
 # YSF (C4FM)
 
@@ -497,7 +498,7 @@ reply up to a few seconds later:
 
 | Item | Rule |
 |---|---|
-| Where | Tools > Rooms (key 0 there, while no zone offer waits), # on Home and quick settings tile 3 on a YSF channel (Tone's place: YSF has no tones), a key set to Rooms (`KEYFN_YSF_ROOMS`). Off a YSF channel: "Rooms: on a YSF channel" |
+| Where | Tools > Rooms (key 0 there while no zone offer waits, also on a build without Zone Share; no key while one waits), # on Home and quick settings tile 3 on a YSF channel (Tone's place: YSF has no tones), a key set to Rooms (`KEYFN_YSF_ROOMS`). Off a YSF channel: "Rooms: on a YSF channel" |
 | The page | Refresh (asks for the status, as OK on the next three rows does), Node, Room, Room ID (the room the node is in, as it said), Connect (the room ID to go to: digits type it anywhere on the page, kept while the radio runs; OK connects), Disconnect, Rooms (the list, 20 a page), Search (text entry; its result pages like the list) |
 | Transmitting | As PTT: in dual watch on the selected channel, and a scan ends as PTT ends it |
 | Waiting | Until the node answers what was asked: "Waiting..."; "No answer" after 8 s |

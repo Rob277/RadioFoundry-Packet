@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Rob277 -->
 
 # Messages, Call Alert and Radio Check
 
@@ -74,8 +75,8 @@ delete. A DMR message can hold up to 143 characters. Messages you send aren't st
 
 ### Sending over APRS
 
-1. Open **Messages > New APRS message** when APRS is built and your callsign is set. You can also open **Stations heard**,
-   select a station and choose **Message** to fill its callsign.
+1. Open **Tools > APRS > New APRS message** or **Messages > New APRS message** when APRS is built and your callsign
+   is set. You can also open **Stations heard**, select a station and choose **Message** to fill its callsign.
 2. Select **To callsign** and enter the recipient's callsign, with an optional
    SSID (for example, `K1ABC-9`). Press **OK** to keep it.
 3. Choose **Request acknowledgment** and **Include position** if needed, then pick a preset or **Write...** and press
@@ -90,7 +91,9 @@ text plus coordinates exceeds 67 characters. The position is part of the message
 
 The APRS destination is a callsign, not a DMR ID. A new outgoing message replaces one still awaiting an acknowledgment.
 Sending is refused if the callsign or text is invalid or the APRS RF path is unavailable. **Tools > APRS** shows the
-configured frequency and any blocking reason. Received APRS messages appear in Messages; replies go over APRS.
+configured frequency and any blocking reason. Received APRS messages appear in Messages and **Tools > APRS > Inbox**;
+replies go over APRS. Sent APRS messages are kept in **Tools > APRS > Outbox** (RAM only, like the inbox) with their
+delivery state; select one to read it, hold OK to delete it, or hold # to clear the outbox.
 
 ## Message formats
 
