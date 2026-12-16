@@ -295,8 +295,9 @@ CONFIG_NAND_STORAGE ?= n
 CONFIG_APRS ?= $(if $(and $(filter y,$(CONFIG_FM)),$(or $(filter-out n,$(value CONFIG_APRS_AFSK)),$(filter y,$(CONFIG_DMR)))),y,n)
 # The on-radio packet terminal and node (core/packet, docs/spec/packet.md): connected-mode AX.25 or IL2P at 1200 baud
 # over the APRS engine's AFSK modem, a text screen on the radio, an optional node with a landing page, commands, a mailbox
-# and an outbox, and the Packet menu's settings. Needs APRS and FM
-CONFIG_PACKET ?= $(if $(and $(filter y,$(CONFIG_APRS)),$(filter y,$(CONFIG_APRS_AFSK))),$(CONFIG_FM),n)
+# and an outbox, and the Packet menu's settings. Needs APRS, APRS receive and FM: the terminal and node receive as well as
+# send, so a radio whose APRS receive is off does not build it
+CONFIG_PACKET ?= $(if $(and $(filter y,$(CONFIG_APRS)),$(filter y,$(CONFIG_APRS_AFSK)),$(filter y,$(CONFIG_APRS_RX))),$(CONFIG_FM),n)
 # APRS on FM: position, status and message packets as AX.25 / 1200 baud AFSK through board.afsk, a KISS TNC on the host
 # port (needs APRS and FM). Off, APRS goes over DMR only and nothing of AX.25 is built
 CONFIG_APRS_AFSK ?= $(if $(and $(filter y,$(CONFIG_APRS)),$(filter y,$(CONFIG_FM))),y,n)

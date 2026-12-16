@@ -51,7 +51,9 @@ static void frame_in(const uint8_t *frame, size_t n, void *ctx)
 	last_ms = now;
 	delivered++;
 	pkt_rx_format(true);		// this frame came from an IL2P station
+#if CONFIG_APRS_RX
 	aprs_rx_frame(frame, n, now);	// the terminal, the node and the USB TNC decide what it is
+#endif
 }
 
 // The format changed (the operator's "On air" row): the receivers start over, so a packet half received in the other

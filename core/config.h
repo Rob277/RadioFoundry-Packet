@@ -334,7 +334,7 @@
 #endif
 // The on-radio packet terminal and node (core/packet, docs/spec/packet.md): connected-mode AX.25 or IL2P over the APRS
 // engine's AFSK modem, a text screen, and an optional node with a landing page, commands, a mailbox and an outbox. Needs
-// APRS (the modem and the radio's transmit service) and FM
+// APRS (the modem and the radio's transmit service), APRS receive and FM
 #ifndef CONFIG_PACKET
 #define CONFIG_PACKET			0
 #endif
@@ -630,8 +630,8 @@
 #if CONFIG_GPS_SKY && !CONFIG_GPS
 #error "CONFIG_GPS_SKY needs CONFIG_GPS"
 #endif
-#if CONFIG_PACKET && !(CONFIG_APRS && CONFIG_APRS_AFSK && CONFIG_FM)
-#error "CONFIG_PACKET needs CONFIG_APRS, CONFIG_APRS_AFSK and CONFIG_FM"
+#if CONFIG_PACKET && !(CONFIG_APRS && CONFIG_APRS_AFSK && CONFIG_APRS_RX && CONFIG_FM)
+#error "CONFIG_PACKET needs CONFIG_APRS, CONFIG_APRS_AFSK, CONFIG_APRS_RX and CONFIG_FM"
 #endif
 #if CONFIG_P25_TRUNK && !CONFIG_P25
 #error "CONFIG_P25_TRUNK needs CONFIG_P25"

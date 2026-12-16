@@ -19,10 +19,12 @@ void (*aprs_lock_fn)(void) = nolock;
 void (*aprs_unlock_fn)(void) = nolock;
 
 aprs_state_t aprs_s RFOUNDRY_CPU_RAM;	// CPU only
+#if CONFIG_PACKET
 // The packet terminal has the modem (aprs_borrow_rf): the settings in force are not the stored ones; the operator's
 // own settings are kept here for the APRS screens and come back when the channel is released
 static bool borrowed;
 static aprs_cfg_t saved_cfg;
+#endif
 
 // --- Configuration ---
 
@@ -160,10 +162,12 @@ static bool __attribute__((noinline)) load_cfg(void)
 	settings_read(&st);
 	cfg_from_settings(&st, &c);
 	LOCK();
+#if CONFIG_PACKET
 	if (borrowed) {
 		UNLOCK();
 		return false;	// the packet terminal has the modem: load again after it ends
 	}
+#endif
 	aprs_s.cfg = c;
 	apply_cfg();
 	UNLOCK();
@@ -355,10 +359,15 @@ void aprs_get_view(aprs_view_t *v)
 void aprs_get_cfg(aprs_cfg_t *c)
 {
 	LOCK();
+#if CONFIG_PACKET
 	*c = borrowed ? saved_cfg : aprs_s.cfg;
+#else
+	*c = aprs_s.cfg;
+#endif
 	UNLOCK();
 }
 
+#if CONFIG_PACKET
 // The packet terminal's channel is not the APRS setting: it is passed to the modem, and the APRS screens keep showing
 // the operator's own frequency (N America's 144.390, or whatever region they picked)
 static uint32_t borrow_hz;
@@ -367,6 +376,12 @@ uint32_t aprs_borrow_hz(void)
 {
 	return borrow_hz;
 }
+#else
+uint32_t aprs_borrow_hz(void)
+{
+	return 0;
+}
+#endif
 
 static void cfg_sanitize(aprs_cfg_t *v)
 {
@@ -403,6 +418,7 @@ void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms)
 {
 	aprs_cfg_t v = *c;
 	cfg_sanitize(&v);
+#if CONFIG_PACKET
 	if (borrowed) {
 		// The packet terminal still owns the modem: store the operator's settings and keep them for the return. The
 		// borrowed configuration keeps the fields packet controls, so the APRS view shows the new settings.
@@ -427,9 +443,11 @@ void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms)
 		UNLOCK();
 		return;
 	}
+#endif
 	set_cfg(c, now_ms, true);
 }
 
+#if CONFIG_PACKET
 // The packet terminal borrows the modem (core/packet): this configuration is in force, the stored APRS settings are not
 // touched, and hz is the channel the modem works on
 void aprs_borrow_rf(const aprs_cfg_t *c, uint32_t hz, uint32_t now_ms)
@@ -478,6 +496,7 @@ void aprs_release_rf(uint32_t now_ms)
 	aprs_s.reload = true;	// the radio task reads the stored settings on its next tick, outside LOCK
 	UNLOCK();
 }
+#endif
 
 bool aprs_send_now(void)
 {

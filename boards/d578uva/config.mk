@@ -37,6 +37,7 @@ CONFIG_NAND_STORAGE ?= y
 CONFIG_BT_PTT ?= y
 CONFIG_SATELLITE_TLE ?= n	# RAM: about 1.2 KB, and this build is about 0.9 KB short with APRS receive on
 CONFIG_SIG_TONES ?= n	# RAM: about 0.7 KB, which P25 and NXDN take here
+CONFIG_PACKET ?= n	# RAM: the packet terminal's screens, receive buffer and settings don't fit beside DMR, APRS receive, P25 and NXDN
 # Air band AM and broadcast FM receive run on the KTMicro receiver on PB6/PB7, AM behind side B's chips.
 # APRS receive samples the receive audio on PC0 (boards/d578uv/afsk_d578uv.c)
 # What the radio's hardware can't do, one switch per line with the reason (tools/boards.py checks there is one;
@@ -50,10 +51,10 @@ BOARD_UNSUPPORTED += SPEAKER_SELECT	# no speaker besides the one in the radio
 # bench tool; about 330 bytes); mDNS (about 430 bytes, which the maximal set's P25 and NXDN take); and PPP, which
 # stands in for the USB network adapter on radios without one
 MAXIMAL_SKIP := NET_PPP NET_TCP NET_KISS NET_HTTP NET_WEBCTL NET_RIGCTL NET_APRSIS SATELLITE_TLE \
-	SNMP P25_TRUNK P25_PHASE2 SIG_TONES VOICE_CAPTURE MDNS
+	SNMP P25_TRUNK P25_PHASE2 SIG_TONES VOICE_CAPTURE MDNS PACKET
 # (they follow the USB network, the IP gateway, the debug link and beeps by default, so the maximal configuration
 # turns them off by name)
-MAXIMAL_VARS := CONFIG_SATELLITE_TLE=n CONFIG_SIG_TONES=n CONFIG_MDNS=n
+MAXIMAL_VARS := CONFIG_SATELLITE_TLE=n CONFIG_SIG_TONES=n CONFIG_MDNS=n CONFIG_PACKET=n
 # What the hardware can do but this radio's driver or glue doesn't yet
 BOARD_NOT_WRITTEN += HOTSPOT	# needs the voice frames on the MCU: the baseband's frame bypass isn't written
 BOARD_NOT_WRITTEN += HOTSPOT_SPLIT	# needs the hotspot (above)

@@ -110,6 +110,7 @@ is `tools/bringup.py list --radio <id>`.
 | `aprs_dmr` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | partial, needs re-run | not recorded |
 | `aprs_rx` | pass (seed) | not recorded | not recorded | not recorded | not written | not recorded | pass, needs re-run | pass, needs re-run | off | partial, needs re-run | not recorded |
 | `aprs_mute` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | pass | off | not recorded | not recorded |
+| `packet` | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded | off | not recorded | not recorded |
 | `aprs_igate` | not recorded | off | not recorded | not recorded | not written | off | pass, needs re-run | not recorded | off | partial, needs re-run | not recorded |
 | `gps_sky` | not recorded | not recorded | ✕ | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | ✕ | ✕ |
 | `usb` | ✕ | pass (seed) | ✕ | ✕ | not recorded | not recorded | not recorded | ✕ | not recorded | ✕ | ✕ |
@@ -243,6 +244,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `SNMP` | ● | ○ | ● | ● | ● | ○ | ● | ● | ○ | ○ | ● |
 | `SFR` | ● | ● | ● | ● | ✕ | ● | ● | ● | … | ● | ● |
 | `TASK_STACKS` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| `PACKET` | ● | ● | ● | ● | ○ | ● | ● | ● | ○ | ● | ● |
 | `USB` | ✕ | ● | ✕ | ✕ | ● | ● | ● | ✕ | ● | ✕ | ✕ |
 | `HOSTLINK` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `USB_NETWORK` | ✕ | ● | ✕ | ✕ | ● | ● | ● | ✕ | ○ | ✕ | ✕ |

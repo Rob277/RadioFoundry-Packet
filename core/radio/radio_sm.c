@@ -6460,7 +6460,11 @@ static bool pkt_park_busy(const radio_sm_t *sm, bool restoring)
 	if (!restoring && sm->view.state == RS_RX) {
 		return true;
 	}
+#if CONFIG_SCAN
 	return scan_on(&sm->scan);
+#else
+	return false;
+#endif
 }
 
 static void pkt_park(radio_sm_t *sm, uint32_t now_ms)

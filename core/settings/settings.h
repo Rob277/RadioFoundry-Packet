@@ -263,6 +263,7 @@ typedef struct {
 	// DMR AES: the end of the MI positions reserved for our overs (dmrAesSeq_t, dmr-voice.md 5.1; appended: an older
 	// record reads 0, no position yet). A restart starts here, past every position sent
 	uint32_t aes_mi_res;
+#if CONFIG_PACKET
 	// The packet terminal (core/packet, docs/spec/packet.md 8; appended): taken only when pkt_freq_hz is set, else the
 	// defaults (no callsign of its own, 145.100 MHz, no node)
 	uint32_t pkt_freq_hz;	// the packet channel, 0 = never set
@@ -288,6 +289,7 @@ typedef struct {
 	uint16_t pkt_beacon_min;	// minutes between beacons, 1..1440, 0 = never set (10)
 	char pkt_beacon_text[41];	// 40 characters and its NUL, NUL padded
 	uint8_t pkt_reserved2;	// 0
+#endif
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size

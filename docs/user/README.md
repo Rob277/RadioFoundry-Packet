@@ -35,6 +35,7 @@ The chapters below name the command line tools as alternatives.
 11. [Emergency](11-emergency.md)
 12. [Scan and dual watch](12-scan.md)
 13. [APRS](13-aprs.md): positions on FM and over DMR, beacons, KISS and iGate with a computer
+13a. [Packet terminal and node](13-packet.md): connected-mode AX.25 or IL2P, node mode and mailbox, stations heard, USB KISS TNC
 14. [Hotspot mode](14-hotspot.md): MMDVMHost and Pi-Star, SFR, two radios as a duplex repeater
 15. [USB network mode](15-usb-network.md): IP over DMR, the status page, rig control, KISS, TFTP, SNMP, control station
 16. [Battery and power](16-battery-and-power.md)

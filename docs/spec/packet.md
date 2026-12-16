@@ -5,7 +5,7 @@
 # Packet terminal and node
 
 The on-radio packet terminal, its node mode and its mailbox. They are built with `CONFIG_PACKET` on a radio with
-`CONFIG_APRS` and FM (`docs/build-config.md`), and they use the APRS engine's AFSK modem without changing the stored
+`CONFIG_APRS`, `CONFIG_APRS_AFSK`, `CONFIG_APRS_RX` and FM (`docs/build-config.md`), and they use the APRS engine's AFSK modem without changing the stored
 APRS settings. The operator's callsign, SSID, channel, power, TX delay, paclen, retries, node mode, stay-on-link,
 beacon, stations heard and mail live in the settings store (`core/settings`, `pkt_*` fields).
 
@@ -115,7 +115,7 @@ dropped. The host and the KISS TNC always exchange AX.25 frames; the air format 
 
 ## 6. Screens
 
-Tools > Packet (key 7 on the trimmed DM-32UV build; otherwise the next free key, or no key when 1-9 are filled) opens the Packet menu: Status, Terminal, Stations, Inbox, Outbox, Callsign, Channel, Node mode, Stay on
+Tools > Packet (key 7 on a trimmed build with fewer tools; otherwise the next free key, or no key when 1-9 are filled) opens the Packet menu: Status, Terminal, Stations, Inbox, Outbox, Callsign, Channel, Node mode, Stay on
 link, Format, Beacon, Beacon every, Beacon text, Power, TX delay, Paclen, Retries, USB TNC (with a host link) and Turn
 off. Status opens the Packet status page. Terminal opens the text screen, Stations the connect list, Inbox and Outbox
 their lists; OK
