@@ -144,6 +144,22 @@ static const struct { const char *name, *script; } gallery[] = {
 #endif
 #endif
 	{ "tools", "ok 6" },
+#if CONFIG_PACKET
+	// Tools > Packet (docs/user/13-packet.md): the menu, the terminal, the stations, the mailbox and the node
+	{ "packet_menu", "pktcall:Q0SIM-7 ok 6 down down down down down down down down down ok" },
+	{ "packet_menu_on", "pktcall:Q0SIM-7 ok 6 down down down down down down down down down ok down ok back" },
+	{ "packet_terminal", "pktcall:Q0SIM-7 ok 6 down down down down down down down down down ok down ok" },
+	{ "packet_entry", "pktcall:Q0SIM-7 ok 6 down down down down down down down down down ok down ok ok 2 2 2 0 5 5 2" },
+	{ "packet_calling", "pktcall:Q0SIM-7 ok 6 down down down down down down down down down ok down ok ok 2 2 2 0 5 5 2 wait:1200 2 2 wait:1200 2 2 2 ok" },
+	{ "packet_connected", "pktcall:Q0SIM-7 ok 6 down down down down down down down down down ok down ok ok 2 2 2 0 5 5 2 wait:1200 2 2 wait:1200 2 2 2 ok pktframe:KABC,ua pktframe:KABC,i,Hello_from_KABC" },
+	{ "packet_callsign", "pktcall:Q0SIM-7 ok 6 down down down down down down down down down ok down down down down down ok" },
+	{ "packet_heard", "pktcall:Q0SIM-7 ok 6 down down down down down down down down down ok down ok pktframe:W4RSW-7,ui wait:65000 pktframe:K1ABC-9,ui wait:5000 back down ok" },
+	{ "packet_inbox", "pktcall:Q0SIM-7 pktmail ok 6 down down down down down down down down down ok down down down ok" },
+	{ "packet_outbox", "pktcall:Q0SIM-7 pktmail ok 6 down down down down down down down down down ok down down down down ok" },
+	{ "packet_mail", "pktcall:Q0SIM-7 pktmail ok 6 down down down down down down down down down ok down down down ok ok" },
+	{ "packet_status", "pktcall:Q0SIM-7 pktmail ok 6 down down down down down down down down down ok down ok back up ok" },
+	{ "packet_node", "pktcall:Q0SIM-7 pktnode:on ok 6 down down down down down down down down down ok down ok pktframe:K1ABC-9,sabm" },
+#endif
 #if CONFIG_SATELLITE_TLE
 	{ "satellite_passes", "ok 6 9" },
 	{ "satellite", "ok 6 9 ok" },

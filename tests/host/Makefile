@@ -963,12 +963,13 @@ ABOUT_H := out/gen/rfoundry_about.h
 $(shell python3 $(ROOT)/tools/gen_about.py $(ROOT)/AUTHORS $(ROOT)/platform/stm32f4/THIRD_PARTY $(ABOUT_H) >/dev/null)
 UIFLAGS := -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wshadow -g $(COVFLAGS) $(SANFLAGS) -I$(CORE) -I$(ROOT)/hal -I. -Iout/gen \
            '-DGFX_FB_BYTES=(320u*320u*2u)' -DGFX_MAX_ROWS=320 -DCONFIG_FONT_XL=1 -DFONT_BOTH -DGFX_INDEXED=1 -DGFX_FIT_TRACE
-UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
+PACKETUI := $(CORE)/ui/ui_packet.c $(CORE)/packet/packet.c $(CORE)/aprs/ax25.c
+UIDEPS  := $(UIAPP) $(PACKETUI) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
 TESTS   += uiFlowTest uiFlowTestNoColor uiSim
 TESTS   += uiFlowTestSatellite
 
 uiFlowTest: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+	$(CC) $(UIFLAGS) -DCONFIG_PACKET=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -o $@ uiFlowTest.c $(UIAPP) $(PACKETUI) -lz
 
 # The same flows built as a radio with only a monochrome screen builds them (CONFIG_UI_COLOR=n): no color rows;
 # without a translation (CONFIG_LANG_ES=n): the Language screen dims Spanish; and with the backlight tests
@@ -977,17 +978,16 @@ uiFlowTest: uiFlowTest.c $(UIDEPS)
 # (CONFIG_AM_RX=n): no 8.33 kHz VFO step.
 # uiFlowTest has P25 and NXDN (CONFIG_P25, CONFIG_NXDN) and this one not: their home screen flows run in the first
 uiFlowTestNoColor: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_UI_COLOR=0 -DCONFIG_LANG_ES=0 -DCONFIG_BACKLIGHT_TEST=1 -DCONFIG_DMR_PRIVACY=0 \
+	$(CC) $(UIFLAGS) -DCONFIG_PACKET=1 -DCONFIG_UI_COLOR=0 -DCONFIG_LANG_ES=0 -DCONFIG_BACKLIGHT_TEST=1 -DCONFIG_DMR_PRIVACY=0 \
 		-DCONFIG_AM_RX=0 -o $@ \
-		uiFlowTest.c $(UIAPP) -lz
+		uiFlowTest.c $(UIAPP) $(PACKETUI) -lz
 
 uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+	$(CC) $(UIFLAGS) -DCONFIG_PACKET=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) $(PACKETUI) -lz
 
 # Tools numbering on the trimmed build (no USB network, SFR, roaming or Zone Share; YSF and Satellite on, and
 # Packet on): uiToolsNumberTest has no Zone Share; uiToolsNumberOfferTest adds it for the waiting offer's shared 0;
 # uiToolsNumberFullTest has all tools and Packet, which then has no key.
-PACKETUI := $(CORE)/ui/ui_packet.c $(CORE)/packet/packet.c $(CORE)/aprs/ax25.c
 TRIMUI   := -DCONFIG_USB_NETWORK=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_NET_PPP=0 -DCONFIG_SFR=0 \
             -DCONFIG_DMR_ROAMING=0 -DCONFIG_YSF=1 -DCONFIG_SATELLITE_TLE=1 -DCONFIG_PACKET=1
 TESTS    += uiToolsNumberTest uiToolsNumberOfferTest uiToolsNumberFullTest
@@ -1003,7 +1003,7 @@ uiToolsNumberFullTest: uiToolsNumberTest.c $(UIDEPS) $(PACKETUI)
 # off by default: make -B uiSim UI_LANG=fr (docs/dev/translating.md). The CJK face compiles to nothing without Chinese
 UI_LANG_FLAG := $(if $(UI_LANG),-DCONFIG_LANG_$(shell echo '$(UI_LANG)' | tr a-z A-Z)=1)
 uiSim: uiSim.c $(UIDEPS) $(CJK)
-	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_PACKET=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) $(PACKETUI) $(CJK) -lz
 
 # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
 # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on
@@ -1833,7 +1833,7 @@ STORE   := $(CORE)/storage/storage.c $(CORE)/settings/settings.c sim/sim_flash.c
 TESTS   += settingsTest
 
 settingsTest: settingsTest.c $(STORE) $(wildcard $(CORE)/storage/*.h $(CORE)/settings/*.h sim/sim_flash.h)
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_RADIO_DETOUR=1 -o $@ settingsTest.c $(STORE)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_RADIO_DETOUR=1 -DCONFIG_PACKET=1 -o $@ settingsTest.c $(STORE)
 
 run: run-settings
 run-settings: settingsTest spiNorTest spiNandTest spiNandLutTest nandSectorsTest nandBlocksTest

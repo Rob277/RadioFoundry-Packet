@@ -1774,7 +1774,9 @@ bool ui_quick_key(const input_event_t *ev)
 	}
 	switch (ev->action) {
 	case ACT_CONTEXT:
-		if (press && ui_st.quick_edit && kind == QT_TONE) {
+		if (!press)
+			return false;	// a held # is the talk target picker, as on every screen without its own
+		if (ui_st.quick_edit && kind == QT_TONE) {
 			// Tone (both) -> TX -> RX -> both; the editor starts from that direction's tone
 			ui_st.tone_target = ui_st.tone_target == RADIO_TONE_BOTH ? RADIO_TONE_TX :
 				ui_st.tone_target == RADIO_TONE_TX ? RADIO_TONE_RX : RADIO_TONE_BOTH;
@@ -1783,7 +1785,7 @@ bool ui_quick_key(const input_event_t *ev)
 				TR(QUICK_TOAST_TONE_RX_AND_TX, "Tone for RX and TX") :
 				ui_st.tone_target == RADIO_TONE_TX ? TR(QUICK_TOAST_TONE_TX_ONLY, "Tone for TX only") :
 					TR(QUICK_TOAST_TONE_RX_ONLY, "Tone for RX only"));
-		} else if (press) {
+		} else {
 			ui_toast(TR(TOAST_NO_ACTIONS_HERE, "No actions here"));
 		}
 		return true;
@@ -2415,16 +2417,9 @@ void ui_app_key(const input_event_t *ev)
 		return;
 	}
 #endif
-	// Long BACK = Home from anywhere; long CONTEXT = the talk target picker (P3; as the keycap and the AnyTone radios)
+	// Long BACK = Home from anywhere
 	if (ev->action == ACT_BACK && ev->gesture == GESTURE_LONG) {
 		ui_go_home();
-		return;
-	}
-	if (ev->action == ACT_CONTEXT && ev->gesture == GESTURE_LONG) {
-		if (!CONFIG_DMR || view->ch.mode != RADIO_MODE_DMR)
-			ui_toast(TR(TALK_WHY_DMR_CHANNELS_ONLY, "Talk target: DMR channels only"));
-		else if (stack[sp].scr != SCR_PICKER)
-			ui_push(SCR_PICKER, 0);
 		return;
 	}
 	if (ev->action == ACT_TALK_TARGET && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG)) {
@@ -2560,6 +2555,15 @@ void ui_app_key(const input_event_t *ev)
 	if (d->flags & SF_LIST) {
 		if (list_key(d, ev))
 			return;
+	}
+	// A screen's own long CONTEXT goes first: the packet terminal's Packet menu, a packet list's clear. Elsewhere
+	// long CONTEXT = the talk target picker (P3; as the keycap and the AnyTone radios)
+	if (ev->action == ACT_CONTEXT && ev->gesture == GESTURE_LONG) {
+		if (!CONFIG_DMR || view->ch.mode != RADIO_MODE_DMR)
+			ui_toast(TR(TALK_WHY_DMR_CHANNELS_ONLY, "Talk target: DMR channels only"));
+		else if (stack[sp].scr != SCR_PICKER)
+			ui_push(SCR_PICKER, 0);
+		return;
 	}
 	if (ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS && sp > 0) {
 #if CONFIG_PACKET

@@ -9,18 +9,8 @@
 #include <stdio.h>
 #include "sim/ui_sim.h"
 #include "config.h"
-#include "packet/packet.h"
 
-#if CONFIG_PACKET
-// Host UI test stubs: the test links the packet engine, but no modem, TNC or IL2P codec.
-void pkt_il2p_set(bool enable) { (void)enable; }
-void pkt_radio_apply(const pkt_cfg_t *c, uint32_t now_ms) { (void)c; (void)now_ms; }
-void pkt_radio_stop(uint32_t now_ms) { (void)now_ms; }
-bool pkt_rx_listening(void) { return false; }
-bool pkt_radio_busy(void) { return false; }
-bool pkt_tnc_on(void) { return false; }
-void pkt_tnc_set(bool enable) { (void)enable; }
-#endif
+// The packet engine links with the simulator's radio, modem and TNC stubs (tests/host/sim/ui_sim.c).
 
 static int fails;
 

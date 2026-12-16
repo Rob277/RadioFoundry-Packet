@@ -14,6 +14,9 @@
 //   datatx / dataend    DMR data goes out without PTT (ARS, SMS, IP): the view says TX; it ends
 //   aprstx / aprsend    an APRS RF beacon keys the transmitter / returns to the selected channel
 //   packettx            a packet terminal RF frame keys the transmitter (TX PCKT); aprsend ends it
+//   pktcall:<call>      the packet callsign ("none": N0CALL); pktnode:on|off node mode; pktmail sample mailbox;
+//   pktbusy:on|off      a packet frame is queued or on the air (Turn off waits); pktframe:<src>,ui|sabm|ua|dm|i[,<text>]
+//                       a frame received on the packet channel (_ = space; an i frame ends with CR LF)
 //   dtmf:<digits>       during TX: the radio core has sent these DTMF digits (the TX screen's DTMF line)
 //   wait:<ms>           time passes
 //   reboot              power off and on: the screens start over, the settings stay
@@ -101,6 +104,9 @@
 #include "hotspot/hotspot.h"
 #include "stubentry/stub_entry.h"
 #include "ui/ui_svc_aprs.h"
+#if CONFIG_PACKET
+#include "packet/packet.h"
+#endif
 #include "dmr/dmrDataService.h"
 #include "codeplug/codeplug_tag.h"
 #if CONFIG_P25
@@ -1450,6 +1456,49 @@ static void changed(void)
 	serial++;
 }
 
+#if CONFIG_PACKET
+// The packet terminal (core/packet): the engine is real, the modem, USB TNC and IL2P codec are stand-ins. While packet
+// holds the channel the view shows its frequency, as the radio core parks the receiver there.
+static bool pkt_sim_rx, pkt_sim_busy, pkt_sim_tnc, pkt_sim_park;
+static uint32_t pkt_sim_prev_hz;
+static void pkt_sim_reset(void)
+{
+	pkt_cfg_t c;
+	pkt_init();
+	pkt_set_store(NULL);
+	pkt_get_config(&c);
+	pkt_set_config(&c, now_ms);
+	pkt_sim_rx = pkt_sim_busy = pkt_sim_tnc = pkt_sim_park = false;
+	pkt_sim_prev_hz = 0;
+}
+void pkt_il2p_set(bool enable) { (void)enable; }
+void pkt_radio_apply(const pkt_cfg_t *c, uint32_t now)
+{
+	(void)now;
+	if (!pkt_sim_park) {
+		pkt_sim_prev_hz = view.ch.rx_hz;
+		pkt_sim_park = true;
+	}
+	view.ch.rx_hz = c->freq_hz;
+	pkt_sim_rx = true;
+	changed();
+}
+void pkt_radio_stop(uint32_t now)
+{
+	(void)now;
+	if (pkt_sim_park) {
+		view.ch.rx_hz = pkt_sim_prev_hz;
+		pkt_sim_park = false;
+	}
+	pkt_sim_rx = false;
+	changed();
+}
+bool pkt_rx_listening(void) { return pkt_sim_rx; }
+bool pkt_radio_busy(void) { return pkt_sim_busy; }
+bool pkt_tnc_on(void) { return pkt_sim_tnc; }
+void pkt_tnc_set(bool enable) { pkt_sim_tnc = enable; }
+#endif
+
 static void default_target(void)
 {
 	contact_t c;
@@ -2793,6 +2842,9 @@ static void step(void)
 	}
 	view.hotspot = hotspot_on;
 	view.hs_power = view.power;	// as the radio core with the host's RF level at its default (FF)
+#if CONFIG_PACKET
+	pkt_tick(now_ms);
+#endif
 	if (ui_app_tick(&view, now_ms))
 		ui_app_draw();
 	if (tick_hook != NULL)
@@ -2906,6 +2958,9 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	hotspot_on = rx_on = usb_net = usb_up = false;
 	board.netif = &sim_netif;
 	aprs_sim_reset();
+#if CONFIG_PACKET
+	pkt_sim_reset();
+#endif
 #if CONFIG_DMR_TRUNK
 	t3_tagged = false;
 	memset(&view.t3, 0, sizeof view.t3);
@@ -4316,6 +4371,130 @@ static bool run_token(char *t, char *err, size_t len)
 			return true;
 		}
 	}
+#if CONFIG_PACKET
+	if (strcmp(t, "pktcall") == 0 && arg != NULL) {
+		pkt_cfg_t c;
+		pkt_get_config(&c);
+		if (strcmp(arg, "none") == 0) {
+			memset(c.call, 0, sizeof c.call);
+			memcpy(c.call, PKT_CALL_DEFAULT, sizeof PKT_CALL_DEFAULT);
+			c.ssid = 0;
+		} else {
+			ax25_addr_t a;
+			if (!ax25_addr_parse(arg, strlen(arg), &a)) {
+				snprintf(err, len, "pktcall: bad callsign %s", arg);
+				return false;
+			}
+			memset(c.call, 0, sizeof c.call);
+			memcpy(c.call, a.call, sizeof c.call);
+			c.ssid = a.ssid;
+		}
+		pkt_set_config(&c, now_ms);
+		advance(200);
+		return true;
+	}
+	if (strcmp(t, "pktnode") == 0 && arg != NULL) {
+		bool on = strcmp(arg, "on") == 0;
+		if (!on && strcmp(arg, "off") != 0) {
+			snprintf(err, len, "pktnode: expected on or off, got %s", arg);
+			return false;
+		}
+		pkt_cfg_t c;
+		pkt_get_config(&c);
+		c.node_on = on;
+		pkt_set_config(&c, now_ms);
+		advance(200);
+		return true;
+	}
+	if (strcmp(t, "pktmail") == 0) {
+		static const char calls[4][PKT_MAIL_CALL] = { "W4RSW-7", "K1ABC-9", "N2XYZ-1", "K1ABC-9" };
+		static const char texts[4][PKT_MAIL_TEXT + 1] = { "See you at the net at 7", "Message received OK",
+			"Mail for you", "Confirm on arrival" };
+		static const uint8_t outs[4] = { 0, 0, 1, 1 };
+		pkt_mail_import(calls, texts, outs, 4);
+		advance(200);
+		return true;
+	}
+	if (strcmp(t, "pktbusy") == 0 && arg != NULL) {
+		pkt_sim_busy = strcmp(arg, "on") == 0;
+		if (!pkt_sim_busy && strcmp(arg, "off") != 0) {
+			snprintf(err, len, "pktbusy: expected on or off, got %s", arg);
+			return false;
+		}
+		return true;
+	}
+	if (strcmp(t, "pktframe") == 0 && arg != NULL) {
+		char *comma = strchr(arg, ',');
+		if (comma == NULL) {
+			snprintf(err, len, "pktframe: <src>,ui|sabm|ua|dm|i[,<text>]");
+			return false;
+		}
+		*comma++ = 0;
+		char *kind = comma;
+		char *text = strchr(kind, ',');
+		if (text != NULL) {
+			*text++ = 0;
+		}
+		ax25_addr_t peer, me;
+		if (!ax25_addr_parse(arg, strlen(arg), &peer)) {
+			snprintf(err, len, "pktframe: bad callsign %s", arg);
+			return false;
+		}
+		pkt_cfg_t c;
+		pkt_get_config(&c);
+		char own[AX25_CALL_LEN + 8];
+		if (c.ssid != 0) {
+			snprintf(own, sizeof own, "%s-%u", c.call, (unsigned)c.ssid);
+		} else {
+			snprintf(own, sizeof own, "%s", c.call);
+		}
+		if (!ax25_addr_parse(own, strlen(own), &me)) {
+			snprintf(err, len, "pktframe: no own callsign");
+			return false;
+		}
+		ax25_frame_t f;
+		memset(&f, 0, sizeof f);
+		f.dst = me;
+		f.src = peer;
+		f.pid = AX25_PID_NONE;
+		char info[PKT_INFO_MAX + 4];
+		size_t n = 0;
+		if (text != NULL && strcmp(kind, "ui") != 0) {
+			for (const char *p = text; *p && n < PKT_INFO_MAX; p++) {
+				info[n++] = *p == '_' ? ' ' : *p;
+			}
+		}
+		if (strcmp(kind, "ui") == 0) {
+			f.control = 0x03;
+			memcpy(info, "heard", 5);
+			n = 5;
+		} else if (strcmp(kind, "sabm") == 0) {
+			f.control = 0x3F;
+		} else if (strcmp(kind, "ua") == 0) {
+			f.control = 0x73;
+		} else if (strcmp(kind, "dm") == 0) {
+			f.control = 0x1F;
+		} else if (strcmp(kind, "i") == 0) {
+			f.control = 0x00;
+			info[n++] = '\r';
+			info[n++] = '\n';
+		} else {
+			snprintf(err, len, "pktframe: unknown kind %s", kind);
+			return false;
+		}
+		f.info = (const uint8_t *)info;
+		f.info_len = (uint16_t)n;
+		uint8_t frame[AX25_FRAME_MAX];
+		size_t flen = ax25_encode(&f, frame, sizeof frame);
+		if (flen == 0) {
+			snprintf(err, len, "pktframe: frame too long");
+			return false;
+		}
+		pkt_rx_frame(frame, flen, now_ms);
+		advance(200);
+		return true;
+	}
+#endif
 	if (strcmp(t, "expect") == 0 && arg != NULL)
 		return check(arg, err, len);
 	return press(t, false, err, len);

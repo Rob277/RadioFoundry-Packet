@@ -43,6 +43,13 @@ typedef struct {
 } flow_t;
 
 #define CALLER	"call:9991234,91,g wait:11000 "
+// Tools > Packet sits after the tools before it: Satellite is left out when the build has no TLE list
+#if CONFIG_SATELLITE_TLE
+#define PKT_MENU_OPEN "ok 6 down down down down down down down down down ok"
+#else
+#define PKT_MENU_OPEN "ok 6 down down down down down down down down ok"
+#endif
+#define PKT_TERMINAL_OPEN PKT_MENU_OPEN " down ok"
 // 143 characters (UI_MSG_TEXT_MAX), the last word LAST
 #define LONG_TEXT	"Your_Special_Configuration_is:_Active_SMS:_LONG_SMS_Delay:_2.5_s_Retries:_3_Language:_English_" \
 	"Time_zone:_UTC_Units:_metric_Echo:_off_End_LAST"
@@ -60,6 +67,14 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
+#if CONFIG_PACKET
+	{ "Packet menu opens from Tools", "", PKT_MENU_OPEN,
+	  "screen=packet-cfg shows=Packet_menu shows=Status shows=Terminal", 12, false },
+	{ "Packet terminal needs a callsign", "pktcall:none", PKT_TERMINAL_OPEN,
+	  "screen=packet-cfg toast=Set_the_callsign_first", 14, false },
+	{ "Packet terminal opens and shows Ready", "pktcall:Q0SIM-7", PKT_TERMINAL_OPEN,
+	  "screen=packet shows=Terminal shows=Ready", 14, false },
+#endif
 #if CONFIG_SATELLITE_TLE
 	{ "Satellite asks to load TLEs when the store is empty", "satempty", "ok 6 9",
 	  "screen=satellite-passes shows=No_TLEs:_load_from_site", 4, false },
@@ -1854,6 +1869,60 @@ static const flow_t ysf_dual_flows[] = {
 };
 #endif
 
+#if CONFIG_PACKET
+// Tools > Packet (docs/user/13-packet.md): the menu, the terminal, the stations, the mailbox and the node, on the
+// 240x320 display where every row and line fits
+static const flow_t packet_flows[] = {
+	{ "Packet menu shows packet on", "pktcall:Q0SIM-7", PKT_TERMINAL_OPEN " back",
+	  "screen=packet-cfg shows=Packet_menu shows=On", 15, false },
+	{ "Packet terminal Hold # opens the Packet menu", "pktcall:Q0SIM-7", PKT_TERMINAL_OPEN " long:ctx",
+	  "screen=packet-cfg shows=Packet_menu", 15, false },
+	{ "Packet call from the terminal", "pktcall:Q0SIM-7",
+	  PKT_TERMINAL_OPEN " ok 2 2 2 0 5 5 2 wait:1200 2 2 wait:1200 2 2 2 ok",
+	  "screen=packet shows=Calling shows=KABC", 28, false },
+	{ "Packet link up shows connected and data", "pktcall:Q0SIM-7",
+	  PKT_TERMINAL_OPEN " ok 2 2 2 0 5 5 2 wait:1200 2 2 wait:1200 2 2 2 ok "
+	  "pktframe:KABC,ua pktframe:KABC,i,Hello_from_KABC",
+	  "screen=packet shows=CONNECTED shows=Hello_from_KABC shows=KABC", 28, false },
+	{ "Packet Stations shows a station heard", "pktcall:Q0SIM-7",
+	  PKT_TERMINAL_OPEN " pktframe:W4RSW-7,ui wait:5000 back down ok",
+	  "screen=packet-heard shows=Stations shows=W4RSW-7 shows=Type_a_call", 17, false },
+	{ "Packet Inbox lists mail", "pktcall:Q0SIM-7 pktmail",
+	  PKT_MENU_OPEN " down down down ok",
+	  "screen=packet-inbox shows=Inbox shows=W4RSW-7 shows=See_you", 16, false },
+	{ "Packet mail opens a message", "pktcall:Q0SIM-7 pktmail",
+	  PKT_MENU_OPEN " down down down ok ok",
+	  "screen=packet-mail shows=From_W4RSW-7 shows=See_you_at_the_net_at_7", 17, false },
+	{ "Packet Outbox lists mail and Write mail", "pktcall:Q0SIM-7 pktmail",
+	  PKT_MENU_OPEN " down down down down ok",
+	  "screen=packet-outbox shows=Outbox shows=Write_mail shows=N2XYZ-1", 17, false },
+	{ "Packet Outbox writes mail", "pktcall:Q0SIM-7 pktmail",
+	  PKT_MENU_OPEN " down down down down ok ok 5 5 2 wait:1200 2 2 wait:1200 "
+	  "2 2 2 ok 4 4 wait:1100 4 4 4 ok",
+	  "screen=packet-outbox toast=Mail_kept shows=KABC shows=HI", 33, false },
+	{ "Packet Callsign opens the entry", "pktcall:Q0SIM-7",
+	  PKT_MENU_OPEN " down down down down down ok",
+	  "screen=packet-text shows=Q0SIM-7", 18, false },
+	{ "Packet status page shows what packet is doing", "pktcall:Q0SIM-7 pktmail",
+	  PKT_TERMINAL_OPEN " back up ok",
+	  "screen=packet-status shows=Packet:_On shows=Mail:_2 shows=Outbox:_2", 17, false },
+	{ "Packet node answers a caller", "pktcall:Q0SIM-7 pktnode:on",
+	  PKT_TERMINAL_OPEN " pktframe:K1ABC-9,sabm",
+	  "screen=packet shows=Node shows=K1ABC-9 shows=Welcome", 14, false },
+	{ "Packet Turn off waits for the frame", "pktcall:Q0SIM-7 pktbusy:on",
+	  PKT_TERMINAL_OPEN " back down down down down down down down down down down "
+	  "down down down down down down down ok",
+	  "screen=packet-cfg toast=Waiting_for_frame shows=Waiting", 33, false },
+	{ "Packet Turn off stops at once on the second press", "pktcall:Q0SIM-7 pktbusy:on",
+	  PKT_TERMINAL_OPEN " back down down down down down down down down down down "
+	  "down down down down down down down ok ok",
+	  "screen=packet-cfg toast=Packet_off", 34, false },
+	{ "Packet leaving its screens turns it off", "pktcall:Q0SIM-7",
+	  PKT_TERMINAL_OPEN " long:back",
+	  "screen=home toast=Packet_off", 15, false },
+};
+#endif
+
 static void run_flow(const flow_t *f, const sim_geom_t *g, sim_map_t map, const char *mapname)
 {
 	char err[300];
@@ -2028,8 +2097,10 @@ static void crawl(const sim_geom_t *g, sim_map_t map, const char *mapname)
 				fails++;
 			}
 			snprintf(path, sizeof path, "%s long:ctx", nodes[i].path);
+			bool ctx_own = strcmp(s0.screen, "packet") == 0 || strcmp(s0.screen, "packet-heard") == 0 ||
+				strcmp(s0.screen, "packet-inbox") == 0 || strcmp(s0.screen, "packet-outbox") == 0;
 			if (replay(g, map, path, &s1) && sim_view()->ch.mode == RADIO_MODE_DMR &&
-					strcmp(s1.screen, "picker") != 0 && strcmp(s0.screen, "hotspot") != 0) {
+					strcmp(s1.screen, "picker") != 0 && strcmp(s0.screen, "hotspot") != 0 && !ctx_own) {
 				printf("FAIL crawl [%s] %s: long CONTEXT isn't the talk target picker (P3)\n", mapname,
 				       s0.screen);
 				fails++;
@@ -2734,6 +2805,11 @@ int main(void)
 #if CONFIG_YSF
 	for (size_t i = 0; i < sizeof ysf_dual_flows / sizeof ysf_dual_flows[0]; i++)
 		run_flow(&ysf_dual_flows[i], sim_geom_find("240x320"), SIM_MAP_K, "K 240x320");
+#endif
+#if CONFIG_PACKET
+	const sim_geom_t *packet_geom = sim_geom_find("240x320");
+	for (size_t i = 0; i < sizeof packet_flows / sizeof packet_flows[0]; i++)
+		run_flow(&packet_flows[i], packet_geom, SIM_MAP_K, "K 240x320");
 #endif
 #if CONFIG_SATELLITE_TLE
 	const sim_geom_t *satellite_geom = sim_geom_find("240x320");
