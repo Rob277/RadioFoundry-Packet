@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2026 Rob277
 #
 # The radio's strings in Español (es; docs/dev/translating.md). Kept in step with the source by
 # tools/i18n.py --sync: translate the empty msgstr lines; an empty one shows the English.
@@ -92,7 +93,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "sin definir"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_satellite.c core/ui/ui_screens.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "No"
@@ -807,7 +808,7 @@ msgctxt "VALUE_30_MIN"
 msgid "30 min"
 msgstr "30 min"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rooms.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_rooms.c core/ui/ui_screens.c
 msgctxt "VALUE_NONE"
 msgid "None"
 msgstr "Ninguno"
@@ -937,6 +938,11 @@ msgctxt "APRS_ROW_SEND_NOW"
 msgid "Send position now"
 msgstr "Enviar posición ya"
 
+#: core/ui/ui_aprs.c core/ui/ui_menus.c
+msgctxt "MSG_ROW_NEW_APRS"
+msgid "New APRS message"
+msgstr "Nuevo mensaje APRS"
+
 #: core/ui/ui_aprs.c
 msgctxt "APRS_LABEL_BEACONS"
 msgid "Automatic beacons"
@@ -947,7 +953,7 @@ msgctxt "APRS_LABEL_FREQUENCY"
 msgid "Frequency"
 msgstr "Frecuencia"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c
 msgctxt "LABEL_POWER"
 msgid "Power"
 msgstr "Potencia"
@@ -987,17 +993,27 @@ msgctxt "APRS_LABEL_MUTE"
 msgid "Mute APRS audio"
 msgstr "Silenciar APRS"
 
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_INBOX_TITLE"
+msgid "Inbox"
+msgstr "Recibidos"
+
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_OUTBOX_TITLE"
+msgid "Outbox"
+msgstr "Enviados"
+
 #: core/ui/ui_aprs.c
 msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "NMEA por USB"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_screens.c
 msgctxt "VALUE_ON"
 msgid "On"
 msgstr "Sí"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_VALUE_AS_CHANNEL"
 msgid "As channel"
 msgstr "Como canal"
@@ -1037,7 +1053,7 @@ msgctxt "APRS_TITLE_HEARD"
 msgid "Heard"
 msgstr "Oídas"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_screens.c
 msgctxt "HINT_BACK"
 msgid "Back"
 msgstr "Atrás"
@@ -1101,6 +1117,56 @@ msgstr "Paquetes"
 msgctxt "HINT_OK_CHOOSE_BACK"
 msgid "OK choose  Back"
 msgstr "OK elegir  Atrás"
+
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_TOAST_MAIL_GONE"
+msgid "Deleted"
+msgstr "Borrado"
+
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_MAIL_HINT"
+msgid "OK read  Hold OK del  Back"
+msgstr "OK leer  Mant OK borrar  Atrás"
+
+#: core/ui/ui_aprs.c core/ui/ui_menus.c
+msgctxt "MSG_EMPTY"
+msgid "No messages yet"
+msgstr "Sin mensajes aún"
+
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_VALUE_WAITING"
+msgid "Waiting"
+msgstr "Esperando"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_OUT_ACKED"
+msgid "Delivered"
+msgstr "Entregado"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_OUT_SENT"
+msgid "Sent"
+msgstr "Enviado"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_OUT_FAILED"
+msgid "No ack"
+msgstr "Sin respuesta"
+
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_TOAST_OUTBOX_CLEARED"
+msgid "Outbox cleared"
+msgstr "Enviados borrados"
+
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c
+msgctxt "MSG_BODY_TO"
+msgid "To "
+msgstr "A "
+
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_MAIL_READ_HINT"
+msgid "Hold OK delete  Back"
+msgstr "Mant OK borrar  Atrás"
 
 #: core/ui/ui_dual.c core/ui/ui_screens.c
 msgctxt "HOME_CHIP_AIR_BAND_AM"
@@ -1537,7 +1603,7 @@ msgctxt "GPS_EMPTY_NO_SATELLITES"
 msgid "No satellites yet"
 msgstr "Aún sin satélites"
 
-#: core/ui/ui_gps.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_gps.c core/ui/ui_menus.c core/ui/ui_rooms.c core/ui/ui_screens.c
 msgctxt "PART_OF"
 msgid " of "
 msgstr " de "
@@ -1803,19 +1869,9 @@ msgid "Contacts: not in this build"
 msgstr "Contactos: no disponible"
 
 #: core/ui/ui_menus.c
-msgctxt "MSG_ROW_NEW_APRS"
-msgid "New APRS message"
-msgstr "Nuevo mensaje APRS"
-
-#: core/ui/ui_menus.c
 msgctxt "MSG_HINT_LIST"
 msgid "OK open  # reply  Back"
 msgstr "OK abrir  # responder  Atrás"
-
-#: core/ui/ui_menus.c
-msgctxt "MSG_EMPTY"
-msgid "No messages yet"
-msgstr "Sin mensajes aún"
 
 #: core/ui/ui_menus.c
 msgctxt "MSG_ROW_FULL_MESSAGE"
@@ -1852,15 +1908,10 @@ msgctxt "MSG_TOAST_DELETE_FAILED"
 msgid "Couldn't delete: try again"
 msgstr "No se pudo borrar: reintenta"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_packet.c
 msgctxt "MSG_BODY_FROM"
 msgid "From "
 msgstr "De "
-
-#: core/ui/ui_menus.c
-msgctxt "MSG_BODY_TO"
-msgid "To "
-msgstr "A "
 
 #: core/ui/ui_menus.c
 msgctxt "HINT_OK_CHOOSE_MORE_BACK"
@@ -2168,6 +2219,11 @@ msgid "Satellite"
 msgstr "Satélite"
 
 #: core/ui/ui_menus.c
+msgctxt "PKT_TITLE"
+msgid "Packet"
+msgstr "Paquetes"
+
+#: core/ui/ui_menus.c
 msgctxt "SATELLITE_TLE_TITLE_LINE1_UPPER"
 msgid "1 ABC"
 msgstr "1 ABC"
@@ -2202,7 +2258,7 @@ msgctxt "TEXT_HINT_KEEP"
 msgid "{Back delete  # ABC/123/abc  OK keep|Back del  # mode  OK}"
 msgstr "{Atrás borrar  # ABC/123/abc  OK listo|Atrás borr.  # modo  OK}"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_packet.c
 msgctxt "TEXT_HINT_SEND"
 msgid "{Back delete  # ABC/123/abc  OK send|Back del  # mode  OK}"
 msgstr "{Atrás borrar  # ABC/123/abc  OK enviar|Atrás borr.  # modo  OK}"
@@ -3147,7 +3203,7 @@ msgctxt "SET_TITLE_MY_RADIO"
 msgid "My Radio"
 msgstr "Mi radio"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_packet.c
 msgctxt "HINT_TYPE_OK_EDIT_SAVE_BACK"
 msgid "0-9 type  OK edit/save  Back"
 msgstr "0-9  OK guardar  Atrás"
@@ -3182,7 +3238,7 @@ msgctxt "DATA_STATE_REFUSED"
 msgid "Refused"
 msgstr "Rechazado"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_rooms.c
 msgctxt "DATA_STATE_NO_ANSWER"
 msgid "No answer"
 msgstr "Sin respuesta"
@@ -3627,7 +3683,7 @@ msgctxt "TOOLS_ROW_SHARES_RECEIVED"
 msgid "Zones/Chs Received"
 msgstr "Zonas/Can recibidos"
 
-#: core/ui/ui_menus.c core/ui/ui_rooms.c
+#: core/ui/ui_menus.c core/ui/ui_rooms.c core/ui/ui_screens.c
 msgctxt "WX_TITLE"
 msgid "Rooms"
 msgstr "Salas"
@@ -3646,6 +3702,11 @@ msgstr "Red"
 msgctxt "TOOLS_VALUE_USB_SERIAL"
 msgid "Serial"
 msgstr "Serie"
+
+#: core/ui/ui_menus.c core/ui/ui_packet.c
+msgctxt "PKT_STATE_READY"
+msgid "Ready"
+msgstr "Listo"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_BACKLIGHT_10S_DIM"
@@ -4537,7 +4598,7 @@ msgctxt "SET_TOAST_SAVED_AS_YOU_CHANGE"
 msgid "Settings are saved as you change them"
 msgstr "Los ajustes se guardan al cambiarlos"
 
-#: core/ui/ui_menus.c core/ui/ui_position.c
+#: core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_position.c
 msgctxt "HINT_OK_CHANGE_BACK"
 msgid "OK change  Back"
 msgstr "OK cambiar  Atrás"
@@ -4677,6 +4738,371 @@ msgctxt "CPLUG_TITLE_OLD"
 msgid "Old codeplug"
 msgstr "Codeplug anterior"
 
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATE_CALLING"
+msgid "Calling"
+msgstr "Llamando"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATE_CONNECTED"
+msgid "Connected"
+msgstr "Conectado"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATE_RELEASING"
+msgid "Bye"
+msgstr "Adiós"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_NEED_CALL"
+msgid "Set the callsign first"
+msgstr "Define tu indicativo"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_OFF_MAIL"
+msgid "Packet off, mail "
+msgstr "Paquetes off, correo "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_OFF"
+msgid "Packet off"
+msgstr "Paquetes off"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_BAD_CALL"
+msgid "Not a callsign"
+msgstr "Indicativo no válido"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_CALL_SET"
+msgid "Call set"
+msgstr "Indicativo fijado"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_CANT_CALL"
+msgid "Can't connect now"
+msgstr "No se puede conectar"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_MAIL_KEPT"
+msgid "Mail kept"
+msgstr "Correo guardado"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_BEACON_TEXT"
+msgid "Beacon text set"
+msgstr "Texto baliza fijado"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_LINK_BUSY"
+msgid "Wait for ack"
+msgstr "Espera confirmación"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_NOT_CONNECTED"
+msgid "Not connected"
+msgstr "Sin conexión"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TITLE_TERM"
+msgid "Terminal"
+msgstr "Terminal"
+
+#: core/ui/ui_packet.c core/ui/ui_rooms.c
+msgctxt "PKT_TITLE_NODE"
+msgid "Node"
+msgstr "Nodo"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATE_NODE"
+msgid "Node ready"
+msgstr "Nodo listo"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_RX"
+msgid " rx"
+msgstr " rx"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_NODE_ON"
+msgid " Node on"
+msgstr " Nodo on"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_TNC"
+msgid " USB TNC"
+msgstr " TNC USB"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_MAIL"
+msgid " Mail "
+msgstr " Correo "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_HINT_SCROLL"
+msgid "Up/Dn scroll  OK type"
+msgstr "Arr Ab página  OK teclear"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_HINT"
+msgid "OK type  # clear"
+msgstr "OK teclear  # borrar"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_TYPE_CALL"
+msgid "Type a call"
+msgstr "Teclea indicativo"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_VALUE_SAVED"
+msgid "saved"
+msgstr "guardado"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_FORGOT"
+msgid "Removed"
+msgstr "Borrado"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_LIST_CLEARED"
+msgid "Stations cleared"
+msgstr "Estaciones borradas"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_HEARD_TITLE"
+msgid "Stations"
+msgstr "Estaciones"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_HEARD_HINT"
+msgid "OK call  Hold OK del  Back"
+msgstr "OK llamar  Mant OK borrar  Atrás"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_MAIL_TITLE"
+msgid "Mail"
+msgstr "Correo"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_INBOX_CLEARED"
+msgid "Inbox cleared"
+msgstr "Recibidos borrados"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_INBOX_EMPTY"
+msgid "No mail"
+msgstr "Sin correo"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_NEW_MAIL"
+msgid "Write mail"
+msgstr "Escribir correo"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_STATUS"
+msgid "Status"
+msgstr "Estado"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_CALLSIGN"
+msgid "Callsign"
+msgstr "Indicativo"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_CHANNEL"
+msgid "Channel"
+msgstr "Canal"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_NODE_MODE"
+msgid "Node mode"
+msgstr "Modo nodo"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_STAY"
+msgid "Stay on link"
+msgstr "Mantener enlace"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_FORMAT"
+msgid "Format"
+msgstr "Formato"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_BEACON"
+msgid "Beacon"
+msgstr "Baliza"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_BEACON_MIN"
+msgid "Beacon every"
+msgstr "Baliza cada"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_BEACON_TEXT"
+msgid "Beacon text"
+msgstr "Texto baliza"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_TX_DELAY"
+msgid "TX delay"
+msgstr "Retardo TX"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_PACLEN"
+msgid "Paclen"
+msgstr "Long. paq."
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_RETRIES"
+msgid "Retries"
+msgstr "Reintentos"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_USB_TNC"
+msgid "USB TNC"
+msgstr "TNC USB"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_TURN_OFF"
+msgid "Turn off"
+msgstr "Apagar"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_TNC_OFF"
+msgid "USB TNC off"
+msgstr "TNC USB off"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_TNC_ON"
+msgid "USB TNC on"
+msgstr "TNC USB on"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_IL2P"
+msgid "On air: IL2P"
+msgstr "Al aire: IL2P"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_AX25"
+msgid "On air: AX.25"
+msgstr "Al aire: AX.25"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_WAIT_FRAME"
+msgid "Waiting for frame"
+msgstr "Esperando trama"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_NODE_ON"
+msgid "Node on"
+msgstr "Nodo on"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_NODE_OFF"
+msgid "Node off"
+msgstr "Nodo off"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_STAY_OFF"
+msgid "Off when leaving"
+msgstr "Se apaga al salir"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_BEACON_ON"
+msgid "Beacon on"
+msgstr "Baliza on"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_BEACON_OFF"
+msgid "Beacon off"
+msgstr "Baliza off"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_BAD_MIN"
+msgid "1 to 1440 minutes"
+msgstr "1 a 1440 minutos"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_CFG_TITLE"
+msgid "Packet menu"
+msgstr "Menú paquetes"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_PACKET"
+msgid "Packet: "
+msgstr "Paquetes: "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_UP"
+msgid "  Up "
+msgstr "  Activo "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_LINK"
+msgid "Link: "
+msgstr "Enlace: "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_NODE_TAG"
+msgid " (node)"
+msgstr " (nodo)"
+
+#: core/ui/ui_packet.c core/ui/ui_rooms.c
+msgctxt "PKT_STATUS_NODE"
+msgid "Node: "
+msgstr "Nodo: "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_MAIL_COUNT"
+msgid "  Mail: "
+msgstr "  Correo: "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_HEARD"
+msgid "Heard: "
+msgstr "Oídos: "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_OUTBOX"
+msgid "  Outbox: "
+msgstr "  Enviados: "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_CHANNEL"
+msgid "Channel: "
+msgstr "Canal: "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_FORMAT"
+msgid "Format: "
+msgstr "Formato: "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_BEACON"
+msgid "Beacon: "
+msgstr "Baliza: "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_MIN"
+msgid " min"
+msgstr " min"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_TEXT"
+msgid "Text: "
+msgstr "Texto: "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_TITLE"
+msgid "Packet status"
+msgstr "Estado paquetes"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_LEAVE_LINK"
+msgid "Link active: Back again to leave"
+msgstr "Enlace activo: Atrás otra vez para salir"
+
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"
 msgid "Latitude"
@@ -4703,11 +5129,6 @@ msgid "Refresh"
 msgstr "Actualizar"
 
 #: core/ui/ui_rooms.c
-msgctxt "WX_LABEL_NODE"
-msgid "Node"
-msgstr "Nodo"
-
-#: core/ui/ui_rooms.c
 msgctxt "WX_LABEL_ROOM"
 msgid "Room"
 msgstr "Sala"
@@ -4728,7 +5149,7 @@ msgid "Disconnect"
 msgstr "Desconectar"
 
 #: core/ui/ui_rooms.c
-msgctxt "WX_ROW_ROOMS"
+msgctxt "WX_TITLE_ROOMS"
 msgid "Rooms"
 msgstr "Salas"
 
@@ -4743,19 +5164,19 @@ msgid "Waiting..."
 msgstr "Esperando..."
 
 #: core/ui/ui_rooms.c
-msgctxt "WX_VALUE_NO_ANSWER"
-msgid "No answer"
-msgstr "Sin respuesta"
+msgctxt "WX_VALUE_ROOM"
+msgid " room"
+msgstr " sala"
+
+#: core/ui/ui_rooms.c
+msgctxt "WX_VALUE_ROOMS"
+msgid " rooms"
+msgstr " salas"
 
 #: core/ui/ui_rooms.c
 msgctxt "WX_TOAST_ROOM_ID_FIRST"
 msgid "Type a room ID first"
-msgstr "Escriba antes un ID de sala"
-
-#: core/ui/ui_rooms.c
-msgctxt "WX_BODY_NODE"
-msgid "Node: "
-msgstr "Nodo: "
+msgstr "Teclea antes un ID de sala"
 
 #: core/ui/ui_rooms.c
 msgctxt "HINT_TYPE_OK_SEND_BACK"
@@ -4766,6 +5187,16 @@ msgstr "0-9 sala  OK enviar  Atrás"
 msgctxt "WX_ROW_NEXT_PAGE"
 msgid "Next page"
 msgstr "Página siguiente"
+
+#: core/ui/ui_rooms.c
+msgctxt "WX_VALUE_USER"
+msgid " user"
+msgstr " usuario"
+
+#: core/ui/ui_rooms.c
+msgctxt "WX_VALUE_USERS"
+msgid " users"
+msgstr " usuarios"
 
 #: core/ui/ui_rooms.c
 msgctxt "WX_BODY_WAITING"
@@ -4781,16 +5212,6 @@ msgstr "Nada encontrado"
 msgctxt "WX_BODY_NO_LIST"
 msgid "No list yet"
 msgstr "Aún sin lista"
-
-#: core/ui/ui_rooms.c
-msgctxt "WX_BODY_OF"
-msgid " of "
-msgstr " de "
-
-#: core/ui/ui_rooms.c
-msgctxt "WX_TITLE_ROOMS"
-msgid "Rooms"
-msgstr "Salas"
 
 #: core/ui/ui_rooms.c
 msgctxt "HINT_OK_CONNECT_BACK"
@@ -5888,11 +6309,6 @@ msgid "{TX freq|TXFreq}"
 msgstr "{Frec TX|FrecTX}"
 
 #: core/ui/ui_screens.c
-msgctxt "QUICK_LABEL_ROOMS"
-msgid "Rooms"
-msgstr "Salas"
-
-#: core/ui/ui_screens.c
 msgctxt "QUICK_LABEL_SEND_GPS"
 msgid "{Send GPS|GPS TX}"
 msgstr "{Enviar GPS|GPS TX}"
@@ -5943,9 +6359,14 @@ msgid "1-9 change  Hold OK save"
 msgstr "1-9 cambiar  Mant OK guardar"
 
 #: core/ui/ui_screens.c
+msgctxt "QUICK_HINT_HOLD_SAVE"
+msgid "Hold OK save"
+msgstr "Mant OK guardar"
+
+#: core/ui/ui_screens.c
 msgctxt "QUICK_HINT_ALL_SETTINGS"
-msgid "0 All settings  Hold OK save"
-msgstr "0 Ajustes  Mant OK guardar"
+msgid "0 All settings  Back"
+msgstr "0 Ajustes  Atrás"
 
 #: core/ui/ui_screens.c
 msgctxt "DIAG_VARIANT_MISMATCH"

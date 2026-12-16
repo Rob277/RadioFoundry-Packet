@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2026 Rob277
 #
 # The radio's strings in 中文 (zh; docs/dev/translating.md). Kept in step with the source by
 # tools/i18n.py --sync: translate the empty msgstr lines; an empty one shows the English.
@@ -94,7 +95,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "未设置"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_satellite.c core/ui/ui_screens.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "关"
@@ -809,7 +810,7 @@ msgctxt "VALUE_30_MIN"
 msgid "30 min"
 msgstr "30 分钟"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rooms.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_rooms.c core/ui/ui_screens.c
 msgctxt "VALUE_NONE"
 msgid "None"
 msgstr "无"
@@ -939,6 +940,11 @@ msgctxt "APRS_ROW_SEND_NOW"
 msgid "Send position now"
 msgstr "立即发送位置"
 
+#: core/ui/ui_aprs.c core/ui/ui_menus.c
+msgctxt "MSG_ROW_NEW_APRS"
+msgid "New APRS message"
+msgstr "新 APRS 消息"
+
 #: core/ui/ui_aprs.c
 msgctxt "APRS_LABEL_BEACONS"
 msgid "Automatic beacons"
@@ -949,7 +955,7 @@ msgctxt "APRS_LABEL_FREQUENCY"
 msgid "Frequency"
 msgstr "频率"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c
 msgctxt "LABEL_POWER"
 msgid "Power"
 msgstr "功率"
@@ -989,17 +995,27 @@ msgctxt "APRS_LABEL_MUTE"
 msgid "Mute APRS audio"
 msgstr "APRS静音"
 
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_INBOX_TITLE"
+msgid "Inbox"
+msgstr "收件"
+
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_OUTBOX_TITLE"
+msgid "Outbox"
+msgstr "发件"
+
 #: core/ui/ui_aprs.c
 msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "USB NMEA"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_screens.c
 msgctxt "VALUE_ON"
 msgid "On"
 msgstr "开"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_VALUE_AS_CHANNEL"
 msgid "As channel"
 msgstr "按信道"
@@ -1039,7 +1055,7 @@ msgctxt "APRS_TITLE_HEARD"
 msgid "Heard"
 msgstr "收到"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_screens.c
 msgctxt "HINT_BACK"
 msgid "Back"
 msgstr "返回"
@@ -1103,6 +1119,56 @@ msgstr "数据包"
 msgctxt "HINT_OK_CHOOSE_BACK"
 msgid "OK choose  Back"
 msgstr "OK 选  返回"
+
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_TOAST_MAIL_GONE"
+msgid "Deleted"
+msgstr "已删除"
+
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_MAIL_HINT"
+msgid "OK read  Hold OK del  Back"
+msgstr "OK 读取  长按 OK 删除  返回"
+
+#: core/ui/ui_aprs.c core/ui/ui_menus.c
+msgctxt "MSG_EMPTY"
+msgid "No messages yet"
+msgstr "暂无消息"
+
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_VALUE_WAITING"
+msgid "Waiting"
+msgstr "等待"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_OUT_ACKED"
+msgid "Delivered"
+msgstr "已送达"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_OUT_SENT"
+msgid "Sent"
+msgstr "已发送"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_OUT_FAILED"
+msgid "No ack"
+msgstr "无应答"
+
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_TOAST_OUTBOX_CLEARED"
+msgid "Outbox cleared"
+msgstr "发件已清除"
+
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c
+msgctxt "MSG_BODY_TO"
+msgid "To "
+msgstr "至 "
+
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
+msgctxt "PKT_MAIL_READ_HINT"
+msgid "Hold OK delete  Back"
+msgstr "长按 OK 删除  返回"
 
 #: core/ui/ui_dual.c core/ui/ui_screens.c
 msgctxt "HOME_CHIP_AIR_BAND_AM"
@@ -1539,7 +1605,7 @@ msgctxt "GPS_EMPTY_NO_SATELLITES"
 msgid "No satellites yet"
 msgstr "暂无卫星"
 
-#: core/ui/ui_gps.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_gps.c core/ui/ui_menus.c core/ui/ui_rooms.c core/ui/ui_screens.c
 msgctxt "PART_OF"
 msgid " of "
 msgstr " / "
@@ -1805,19 +1871,9 @@ msgid "Contacts: not in this build"
 msgstr "联系人：本版本无"
 
 #: core/ui/ui_menus.c
-msgctxt "MSG_ROW_NEW_APRS"
-msgid "New APRS message"
-msgstr "新 APRS 消息"
-
-#: core/ui/ui_menus.c
 msgctxt "MSG_HINT_LIST"
 msgid "OK open  # reply  Back"
 msgstr "OK 打开  # 回复  返回"
-
-#: core/ui/ui_menus.c
-msgctxt "MSG_EMPTY"
-msgid "No messages yet"
-msgstr "暂无消息"
 
 #: core/ui/ui_menus.c
 msgctxt "MSG_ROW_FULL_MESSAGE"
@@ -1854,15 +1910,10 @@ msgctxt "MSG_TOAST_DELETE_FAILED"
 msgid "Couldn't delete: try again"
 msgstr "删除失败：请重试"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_packet.c
 msgctxt "MSG_BODY_FROM"
 msgid "From "
 msgstr "来自 "
-
-#: core/ui/ui_menus.c
-msgctxt "MSG_BODY_TO"
-msgid "To "
-msgstr "至 "
 
 #: core/ui/ui_menus.c
 msgctxt "HINT_OK_CHOOSE_MORE_BACK"
@@ -2170,6 +2221,11 @@ msgid "Satellite"
 msgstr "卫星"
 
 #: core/ui/ui_menus.c
+msgctxt "PKT_TITLE"
+msgid "Packet"
+msgstr "数据包"
+
+#: core/ui/ui_menus.c
 msgctxt "SATELLITE_TLE_TITLE_LINE1_UPPER"
 msgid "1 ABC"
 msgstr "1 ABC"
@@ -2204,7 +2260,7 @@ msgctxt "TEXT_HINT_KEEP"
 msgid "{Back delete  # ABC/123/abc  OK keep|Back del  # mode  OK}"
 msgstr "{返回 删除  # ABC/123/abc  OK 保留|返回 删  # 模式  OK}"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_packet.c
 msgctxt "TEXT_HINT_SEND"
 msgid "{Back delete  # ABC/123/abc  OK send|Back del  # mode  OK}"
 msgstr "{返回 删除  # ABC/123/abc  OK 发送|返回 删  # 模式  OK}"
@@ -3149,7 +3205,7 @@ msgctxt "SET_TITLE_MY_RADIO"
 msgid "My Radio"
 msgstr "我的电台"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_packet.c
 msgctxt "HINT_TYPE_OK_EDIT_SAVE_BACK"
 msgid "0-9 type  OK edit/save  Back"
 msgstr "0-9 输入  OK 编辑/保存  返回"
@@ -3184,7 +3240,7 @@ msgctxt "DATA_STATE_REFUSED"
 msgid "Refused"
 msgstr "已拒绝"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_rooms.c
 msgctxt "DATA_STATE_NO_ANSWER"
 msgid "No answer"
 msgstr "无应答"
@@ -3629,7 +3685,7 @@ msgctxt "TOOLS_ROW_SHARES_RECEIVED"
 msgid "Zones/Chs Received"
 msgstr "收到的区域/信道"
 
-#: core/ui/ui_menus.c core/ui/ui_rooms.c
+#: core/ui/ui_menus.c core/ui/ui_rooms.c core/ui/ui_screens.c
 msgctxt "WX_TITLE"
 msgid "Rooms"
 msgstr "房间"
@@ -3648,6 +3704,11 @@ msgstr "网络"
 msgctxt "TOOLS_VALUE_USB_SERIAL"
 msgid "Serial"
 msgstr "串口"
+
+#: core/ui/ui_menus.c core/ui/ui_packet.c
+msgctxt "PKT_STATE_READY"
+msgid "Ready"
+msgstr "就绪"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_BACKLIGHT_10S_DIM"
@@ -4539,7 +4600,7 @@ msgctxt "SET_TOAST_SAVED_AS_YOU_CHANGE"
 msgid "Settings are saved as you change them"
 msgstr "设置更改即保存"
 
-#: core/ui/ui_menus.c core/ui/ui_position.c
+#: core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_position.c
 msgctxt "HINT_OK_CHANGE_BACK"
 msgid "OK change  Back"
 msgstr "OK 改  返回"
@@ -4679,6 +4740,371 @@ msgctxt "CPLUG_TITLE_OLD"
 msgid "Old codeplug"
 msgstr "旧电台频率"
 
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATE_CALLING"
+msgid "Calling"
+msgstr "正在呼叫"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATE_CONNECTED"
+msgid "Connected"
+msgstr "已连接"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATE_RELEASING"
+msgid "Bye"
+msgstr "再见"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_NEED_CALL"
+msgid "Set the callsign first"
+msgstr "请先设置呼号"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_OFF_MAIL"
+msgid "Packet off, mail "
+msgstr "数据包关，信件 "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_OFF"
+msgid "Packet off"
+msgstr "数据包关"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_BAD_CALL"
+msgid "Not a callsign"
+msgstr "无效呼号"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_CALL_SET"
+msgid "Call set"
+msgstr "呼号已设置"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_CANT_CALL"
+msgid "Can't connect now"
+msgstr "现在无法连接"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_MAIL_KEPT"
+msgid "Mail kept"
+msgstr "信件已保存"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_BEACON_TEXT"
+msgid "Beacon text set"
+msgstr "信标文本已保存"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_LINK_BUSY"
+msgid "Wait for ack"
+msgstr "等待应答"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_NOT_CONNECTED"
+msgid "Not connected"
+msgstr "未连接"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TITLE_TERM"
+msgid "Terminal"
+msgstr "命令行"
+
+#: core/ui/ui_packet.c core/ui/ui_rooms.c
+msgctxt "PKT_TITLE_NODE"
+msgid "Node"
+msgstr "节点"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATE_NODE"
+msgid "Node ready"
+msgstr "节点就绪"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_RX"
+msgid " rx"
+msgstr " rx"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_NODE_ON"
+msgid " Node on"
+msgstr " 节点开"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_TNC"
+msgid " USB TNC"
+msgstr " USB TNC"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_MAIL"
+msgid " Mail "
+msgstr " 信件 "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_HINT_SCROLL"
+msgid "Up/Dn scroll  OK type"
+msgstr "上下翻页  OK 输入"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_HINT"
+msgid "OK type  # clear"
+msgstr "OK 输入  # 清除"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_TYPE_CALL"
+msgid "Type a call"
+msgstr "输入呼号"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_VALUE_SAVED"
+msgid "saved"
+msgstr "已保存"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_FORGOT"
+msgid "Removed"
+msgstr "已删除"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_LIST_CLEARED"
+msgid "Stations cleared"
+msgstr "台站已清除"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_HEARD_TITLE"
+msgid "Stations"
+msgstr "台站"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_HEARD_HINT"
+msgid "OK call  Hold OK del  Back"
+msgstr "OK 呼叫  长按 OK 删除  返回"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_MAIL_TITLE"
+msgid "Mail"
+msgstr "信件"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_INBOX_CLEARED"
+msgid "Inbox cleared"
+msgstr "收件已清除"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_INBOX_EMPTY"
+msgid "No mail"
+msgstr "无信件"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_NEW_MAIL"
+msgid "Write mail"
+msgstr "写信件"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_STATUS"
+msgid "Status"
+msgstr "状态"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_CALLSIGN"
+msgid "Callsign"
+msgstr "呼号"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_CHANNEL"
+msgid "Channel"
+msgstr "信道"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_NODE_MODE"
+msgid "Node mode"
+msgstr "节点模式"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_STAY"
+msgid "Stay on link"
+msgstr "保持连接"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_FORMAT"
+msgid "Format"
+msgstr "格式"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_BEACON"
+msgid "Beacon"
+msgstr "信标"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_BEACON_MIN"
+msgid "Beacon every"
+msgstr "信标间隔"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_BEACON_TEXT"
+msgid "Beacon text"
+msgstr "信标文本"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_TX_DELAY"
+msgid "TX delay"
+msgstr "TX 延时"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_PACLEN"
+msgid "Paclen"
+msgstr "包长"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_RETRIES"
+msgid "Retries"
+msgstr "重试"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_USB_TNC"
+msgid "USB TNC"
+msgstr "USB TNC"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_ROW_TURN_OFF"
+msgid "Turn off"
+msgstr "关闭"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_TNC_OFF"
+msgid "USB TNC off"
+msgstr "USB TNC 关"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_TNC_ON"
+msgid "USB TNC on"
+msgstr "USB TNC 开"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_IL2P"
+msgid "On air: IL2P"
+msgstr "空中：IL2P"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_AX25"
+msgid "On air: AX.25"
+msgstr "空中：AX.25"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_WAIT_FRAME"
+msgid "Waiting for frame"
+msgstr "等待发完"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_NODE_ON"
+msgid "Node on"
+msgstr "节点开"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_NODE_OFF"
+msgid "Node off"
+msgstr "节点关"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_STAY_OFF"
+msgid "Off when leaving"
+msgstr "退出时关"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_BEACON_ON"
+msgid "Beacon on"
+msgstr "信标开"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_BEACON_OFF"
+msgid "Beacon off"
+msgstr "信标关"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_BAD_MIN"
+msgid "1 to 1440 minutes"
+msgstr "1 到 1440 分钟"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_CFG_TITLE"
+msgid "Packet menu"
+msgstr "数据包菜单"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_PACKET"
+msgid "Packet: "
+msgstr "数据包： "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_UP"
+msgid "  Up "
+msgstr "  运行 "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_LINK"
+msgid "Link: "
+msgstr "连接： "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_NODE_TAG"
+msgid " (node)"
+msgstr " (节点)"
+
+#: core/ui/ui_packet.c core/ui/ui_rooms.c
+msgctxt "PKT_STATUS_NODE"
+msgid "Node: "
+msgstr "节点： "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_MAIL_COUNT"
+msgid "  Mail: "
+msgstr "  信件： "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_HEARD"
+msgid "Heard: "
+msgstr "收到： "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_OUTBOX"
+msgid "  Outbox: "
+msgstr "  发件： "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_CHANNEL"
+msgid "Channel: "
+msgstr "信道： "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_FORMAT"
+msgid "Format: "
+msgstr "格式： "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_BEACON"
+msgid "Beacon: "
+msgstr "信标： "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_MIN"
+msgid " min"
+msgstr " 分钟"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_TEXT"
+msgid "Text: "
+msgstr "文本： "
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_STATUS_TITLE"
+msgid "Packet status"
+msgstr "数据包状态"
+
+#: core/ui/ui_packet.c
+msgctxt "PKT_TOAST_LEAVE_LINK"
+msgid "Link active: Back again to leave"
+msgstr "连接中：再按返回退出"
+
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"
 msgid "Latitude"
@@ -4705,11 +5131,6 @@ msgid "Refresh"
 msgstr "更新"
 
 #: core/ui/ui_rooms.c
-msgctxt "WX_LABEL_NODE"
-msgid "Node"
-msgstr "节点"
-
-#: core/ui/ui_rooms.c
 msgctxt "WX_LABEL_ROOM"
 msgid "Room"
 msgstr "房间"
@@ -4730,7 +5151,7 @@ msgid "Disconnect"
 msgstr "断开"
 
 #: core/ui/ui_rooms.c
-msgctxt "WX_ROW_ROOMS"
+msgctxt "WX_TITLE_ROOMS"
 msgid "Rooms"
 msgstr "房间列表"
 
@@ -4745,19 +5166,19 @@ msgid "Waiting..."
 msgstr "等待中..."
 
 #: core/ui/ui_rooms.c
-msgctxt "WX_VALUE_NO_ANSWER"
-msgid "No answer"
-msgstr "无应答"
+msgctxt "WX_VALUE_ROOM"
+msgid " room"
+msgstr " 个房间"
+
+#: core/ui/ui_rooms.c
+msgctxt "WX_VALUE_ROOMS"
+msgid " rooms"
+msgstr " 个房间"
 
 #: core/ui/ui_rooms.c
 msgctxt "WX_TOAST_ROOM_ID_FIRST"
 msgid "Type a room ID first"
 msgstr "请先输入房间 ID"
-
-#: core/ui/ui_rooms.c
-msgctxt "WX_BODY_NODE"
-msgid "Node: "
-msgstr "节点： "
 
 #: core/ui/ui_rooms.c
 msgctxt "HINT_TYPE_OK_SEND_BACK"
@@ -4768,6 +5189,16 @@ msgstr "0-9 房间  OK 发送  返回"
 msgctxt "WX_ROW_NEXT_PAGE"
 msgid "Next page"
 msgstr "下一页"
+
+#: core/ui/ui_rooms.c
+msgctxt "WX_VALUE_USER"
+msgid " user"
+msgstr " 位用户"
+
+#: core/ui/ui_rooms.c
+msgctxt "WX_VALUE_USERS"
+msgid " users"
+msgstr " 位用户"
 
 #: core/ui/ui_rooms.c
 msgctxt "WX_BODY_WAITING"
@@ -4783,16 +5214,6 @@ msgstr "未找到"
 msgctxt "WX_BODY_NO_LIST"
 msgid "No list yet"
 msgstr "尚无列表"
-
-#: core/ui/ui_rooms.c
-msgctxt "WX_BODY_OF"
-msgid " of "
-msgstr " / "
-
-#: core/ui/ui_rooms.c
-msgctxt "WX_TITLE_ROOMS"
-msgid "Rooms"
-msgstr "房间列表"
 
 #: core/ui/ui_rooms.c
 msgctxt "HINT_OK_CONNECT_BACK"
@@ -5890,11 +6311,6 @@ msgid "{TX freq|TXFreq}"
 msgstr "{发射频率|发频}"
 
 #: core/ui/ui_screens.c
-msgctxt "QUICK_LABEL_ROOMS"
-msgid "Rooms"
-msgstr "房间"
-
-#: core/ui/ui_screens.c
 msgctxt "QUICK_LABEL_SEND_GPS"
 msgid "{Send GPS|GPS TX}"
 msgstr "{发送 GPS|GPS TX}"
@@ -5945,9 +6361,14 @@ msgid "1-9 change  Hold OK save"
 msgstr "1-9 更改  长按 OK 保存"
 
 #: core/ui/ui_screens.c
+msgctxt "QUICK_HINT_HOLD_SAVE"
+msgid "Hold OK save"
+msgstr "长按 OK 保存"
+
+#: core/ui/ui_screens.c
 msgctxt "QUICK_HINT_ALL_SETTINGS"
-msgid "0 All settings  Hold OK save"
-msgstr "0 所有设置  长按 OK 保存"
+msgid "0 All settings  Back"
+msgstr "0 所有设置  返回"
 
 #: core/ui/ui_screens.c
 msgctxt "DIAG_VARIANT_MISMATCH"
