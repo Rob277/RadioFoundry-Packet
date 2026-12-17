@@ -2,14 +2,14 @@
 
 # RadioFoundry User Manual
 
-How to install RadioFoundry and use it on the radio. The chapters describe what RadioFoundry does on every radio. The
-[Radio reference](23-radios.md) lists what differs from radio to radio: the keys, power levels, battery, power switch
-and display, and what has been checked on each. Each release also carries this manual as a PDF, built from these files
-(`tools/build_manual.sh`, in file name order).
+How to install RadioFoundry-Packet and use it on the radio. The chapters describe what RadioFoundry does on every
+radio. The [Radio reference](23-radios.md) lists what differs from radio to radio: the keys, power levels, battery,
+power switch and display, and what has been checked on each.
 
-Start on the web site, [radiofoundry.org](https://radiofoundry.org): the **web installer** installs, updates, backs up
-and restores a radio, and the **Codeplug Editor** edits channels, zones and contacts. Both run in a Chromium browser.
-The chapters below name the command line tools as alternatives.
+For this fork, start with [Install this fork](02-installing.md#install-this-fork). This manual comes from
+RadioFoundry; the [radiofoundry.org](https://radiofoundry.org) web installer and web flasher install official
+RadioFoundry, not this fork's packet build. The **Codeplug Editor** on the web site edits channels, zones and contacts
+and runs in a Chromium browser.
 
 <img src="../ux/screens/160x120i5/home_dmr.png" width="200" alt="Home screen on a DMR channel">
 <img src="../ux/screens/160x120i5/quick_dmr.png" width="200" alt="Quick settings">
@@ -20,7 +20,7 @@ The chapters below name the command line tools as alternatives.
 ### Get started
 
 1. [Introduction](01-introduction.md): what RadioFoundry is, project status, conventions
-2. [Installing](02-installing.md): the web installer first, then the advanced rfoundry command line; updating, backups, going back
+2. [Installing](02-installing.md): fork build and flash steps first, then the official web installer and rfoundry command line; updating, backups, going back
 3. [First boot](03-first-boot.md): built-in channels, the first checks
 4. [Programming the radio](04-programming.md): the Codeplug Editor (P25 and NXDN channels, trunked systems), qdmr, RadioID contacts
 
@@ -35,7 +35,7 @@ The chapters below name the command line tools as alternatives.
 11. [Emergency](11-emergency.md)
 12. [Scan and dual watch](12-scan.md)
 13. [APRS](13-aprs.md): positions on FM and over DMR, beacons, KISS and iGate with a computer
-13a. [Packet terminal and node](13-packet.md): connected-mode AX.25 or IL2P, node mode and mailbox, stations heard, USB KISS TNC
+13a. [Packet terminal and node](13-packet.md): connected-mode AX.25 or IL2P, node mode and mailbox, stations heard, KISS TNC on the host port
 14. [Hotspot mode](14-hotspot.md): MMDVMHost and Pi-Star, SFR, two radios as a duplex repeater
 15. [USB network mode](15-usb-network.md): IP over DMR, the status page, rig control, KISS, TFTP, SNMP, control station
 16. [Battery and power](16-battery-and-power.md)

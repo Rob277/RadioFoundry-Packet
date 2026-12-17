@@ -7,13 +7,15 @@ The packet terminal connects the radio to another packet station, so you can typ
 
 Packet works at 1200 baud on FM, using the same modem as APRS. The radio can send standard AX.25 or IL2P frames and receives both formats. While packet is on, the radio stays on the packet channel, and APRS does not send or receive. Your stored APRS settings are left alone and come back when packet stops.
 
-Not every radio is built with packet. The [Radio reference](23-radios.md) lists which radios have it and what has been checked. Builds without packet do not show **Tools > Packet**.
+Not every radio is built with packet. The [Radio reference](23-radios.md#packet-support) lists which radios build it and what has been checked. Builds without packet do not show **Tools > Packet**.
+
+Packet is new. So far only one radio has been flashed with this fork, and its on-air packet checks are not complete. Treat packet as experimental.
 
 ## Before you start
 
-- You need an amateur radio license. Packet sends only on amateur frequencies, and the radio refuses other frequencies.
+- You need an amateur radio license. Packet is for amateur radio bands only. The radio refuses frequencies outside its bands, and it refuses to transmit on a frequency in the band that is not an amateur band.
 - Set your callsign in the packet menu (see [Callsign](#the-packet-menu) below). Packet refuses to start while the callsign is not set or is `N0CALL`. The packet callsign is separate from the radio's name and the APRS callsign.
-- Set the packet channel to the frequency the other station uses. The default is 145.100 MHz. The radio refuses frequencies outside its bands.
+- Set the packet channel to the frequency the other station uses. The default is 145.100 MHz.
 - Put the radio where it can hear the other station. Packet receives while a packet screen is open.
 
 ## Opening packet
@@ -37,7 +39,7 @@ Packet runs only while one of its screens is open. When you leave the packet scr
 | Channel | Frequency | 145.100 MHz | The packet channel. Press **OK**, type the digits in MHz including kHz (145100 for 145.100 MHz), then press **OK** to keep it or **Back** to cancel. Changing the channel drops any open link |
 | Node mode | On, Off | Off | Answers incoming calls with the node landing page and commands (see [Node mode](#node-mode)) |
 | Stay on link | On, Off | Off | On: leaving the packet screens keeps packet on while a link or a node caller is active |
-| Format | AX.25, IL2P | AX.25 | The format the terminal, node and USB TNC send. The radio always receives both formats and answers a caller in the format the caller used. Changing the format drops any open link |
+| Format | AX.25, IL2P | AX.25 | The format the terminal, node and KISS TNC send. The radio always receives both formats and answers a caller in the format the caller used. Changing the format drops any open link |
 | Beacon | On, Off | Off | Sends the beacon text at the set interval while packet is on |
 | Beacon every | 1 to 1440 minutes | 10 min | Minutes between beacons. Press **OK**, type the minutes, then press **OK** to keep or **Back** to cancel |
 | Beacon text | Up to 40 characters | `Packet node` | The text of the beacon. Press **OK** to edit it, **OK** to keep or **Back** to cancel |
@@ -45,7 +47,7 @@ Packet runs only while one of its screens is open. When you leave the packet scr
 | TX delay | 100 to 600 ms, steps of 50 ms | 300 ms | The preamble sent before each frame. **OK** steps to the next value |
 | Paclen | 32 to 128 bytes, steps of 16 | 128 | The information field of one frame. Longer lines are sent as more than one frame. **OK** steps to the next value |
 | Retries | 2 to 15 | 10 | How many times the radio resends an unanswered frame before the link drops. **OK** steps to the next value |
-| USB TNC | On, Off | Off | Gives the packet channel and modem to a KISS TNC on the USB port (only on builds with the USB host link) |
+| USB TNC | On, Off | Off | Gives the packet channel and modem to a KISS TNC on the radio's host serial port: USB, or the programming cable on radios without USB (only on builds with a host link) |
 | Turn off | | | Stops packet and gives the channel back to APRS. If a frame is queued or on the air, the row reads "Waiting" and packet stops after the frame or after 45 s. Press **OK** again to stop at once. The row is dimmed while packet is off |
 
 Settings changed here take effect at once and are kept across power cycles. Packet and USB TNC always start off at power on.
@@ -173,11 +175,11 @@ With **Beacon** on, the radio sends the beacon text as a packet to `BEACON` on t
 
 ## USB TNC
 
-On a radio with a USB host link, **USB TNC** turns the radio into a KISS TNC for a packet program on a computer. The computer connects to the radio's USB serial port as a KISS TNC. The radio sends the computer's frames on the packet channel in the chosen format and passes received frames to the computer.
+On a radio with a host link, **USB TNC** turns the radio into a KISS TNC for a packet program on a computer. The row keeps the name **USB TNC** on every radio. The computer connects to the radio's host serial port: USB on radios that have it, or the programming cable on radios without USB. The radio sends the computer's frames on the packet channel in the chosen format and passes received frames to the computer.
 
-While USB TNC is on, the on-radio link is dropped, the terminal and node do not send, retry or beacon, and the receiver passes frames to the computer only. The terminal's status line shows "USB TNC". Turn **USB TNC** off to return the USB port to APRS and give the modem back to the terminal.
+While USB TNC is on, the on-radio link is dropped, the terminal and node do not send, retry or beacon, and the receiver passes frames to the computer only. The terminal's status line shows "USB TNC". Turn **USB TNC** off to return the host port to APRS and give the modem back to the terminal.
 
-USB TNC is shown only on builds with the USB host link. Packet stops USB TNC when packet stops, including when you leave the packet screens.
+USB TNC is shown only on builds with a host link. Packet stops USB TNC when packet stops, including when you leave the packet screens.
 
 ## Leaving and turning off
 

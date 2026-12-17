@@ -12,7 +12,7 @@ The radio sends APRS two ways:
   channels. BrandMeister forwards Motorola (LRRP) and Hytera position reports to APRS, so keep the default LRRP format
   (not UDT). A radio that already saved APRS settings keeps its stored ID: run `aprs set dmr_dst 310999` (US) or
   `aprs set dmr_dst <MCC>999`. The position appears on APRS-IS as your callsign with the SSID from your BrandMeister
-     profile (aprs.fi may take a minute to show it).
+  profile (aprs.fi may take a minute to show it).
 
 For connected-mode packet, the packet node and its mailbox, see [Packet terminal and node](13-packet.md).
 

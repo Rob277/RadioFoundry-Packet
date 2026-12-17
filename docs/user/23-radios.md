@@ -9,7 +9,7 @@ and what has been checked on it.
 <!-- generated: tools/boards.py docs radios; edit boards/*/board.toml [status] -->
 | Radio | Also sold as | What works |
 |---|---|---|
-| [Baofeng DM-32UV](#baofeng-dm-32uv) |  | FM and DMR voice both ways, CTCSS/DCS, APRS both ways, GPS data, the hotspot and each split duplex half work on air. Open: FM deviation at 12.5 kHz and an outdoor GPS fix. |
+| [Baofeng DM-32UV](#baofeng-dm-32uv) |  | FM and DMR voice both ways, CTCSS/DCS, APRS both ways, GPS data, the hotspot and each split duplex half work on air. The packet terminal and node are built and host tested. Open: FM deviation at 12.5 kHz, an outdoor GPS fix and full packet on-air checks. |
 | [Baofeng DM-1701](#baofeng-dm-1701) | Retevis RT84 | FM, DMR voice and data, text messages, alerts, emergency, scan, the hotspot, single frequency repeating, each split duplex half and the USB network services work on air. Open: standalone SFR and a two-radio split duplex pair. |
 | [Baofeng DM-1801 Pro](#baofeng-dm-1801-pro) | Baofeng DM-1801 | FM with CTCSS/DCS, DMR voice with the radio's own codec, DMR data and text, the hotspot, single frequency repeating, the PPP network services and each split duplex half work on air. Open: VHF transmit and VOX. |
 | [Radioddity DB25-D PRO](#radioddity-db25-d-pro) | Kydera CDR-300UV | FM and DMR voice both ways, the hotspot, the DMR VFO, the PPP network services, cable programming and settings storage work on the radio. The older FD6818 batches run the same image, untested on a radio. Open: the Retevis RT73. |
@@ -23,6 +23,26 @@ and what has been checked on it.
 <!-- end generated -->
 
 [Planned radios](#planned-radios) lists the radios that aren't built yet.
+
+## Packet support
+
+Packet is built in the default image on the radios marked "Built in". It needs FM, APRS, APRS AFSK and APRS receive. The menu entry is **Tools > Packet**.
+
+| Radio | Board id | Packet in default build | Checked on the radio |
+|---|---|---|---|
+| Baofeng DM-32UV | `dm32` | Built in | Flashed; packet frames were sent during connect attempts. No complete two-way link, node session, mailbox delivery, IL2P contact or host TNC session is recorded yet |
+| Baofeng DM-1701, Retevis RT84 | `dm1701` | Built in | Not checked on a radio |
+| Baofeng DM-1801 Pro, DM-1801 | `dm1801pro` | Built in | Not checked on a radio |
+| Radioddity DB25-D PRO, Kydera CDR-300UV | `db25d` | Built in | Not checked on a radio |
+| TYT MD-380, MD-390, Retevis RT3 | `md380` | Not built | Needs APRS AFSK transmit and receive, which are not written for this radio |
+| TYT MD-UV380, MD-UV390, Retevis RT3S, MD-UV390 Plus 10 W | `mduv380` | Built in | Not checked on a radio |
+| TYT MD-9600, Retevis RT90 | `md9600` | Built in | Not checked on a radio |
+| Radioddity GD-88, Kydera DR-880UV | `gd88`, `gd88b` | Built in | Not checked on a radio |
+| AnyTone AT-D578UV, AT-D578UV PRO, AT-D578UV PLUS | `d578uv`, `d578uva` | Not built | APRS receive is off by default to save RAM on GD32F303 builds; the AT32F435 build turns packet off for RAM |
+| Retevis RT10 | `rt10` | Built in | Not checked on a radio |
+| Baofeng DM-36 family | `dm36` | Built in | Not checked on a radio |
+
+Only the DM-32UV has been flashed with this fork. Treat packet as experimental on every radio until the on-air checks are complete.
 
 ## Key roles
 
@@ -479,6 +499,11 @@ Follow [Installing](02-installing.md) with these values. To keep the stock codep
 | Update mode | Hold **PTT** and **SK1** while you switch the radio on. The green LED lights |
 | If the cable can't prepare the radio | **Use Factory Update Mode**: the update mode above, with the stock firmware file for the codec. It takes about 2.5 minutes, and the radio restarts by itself. The install itself worked on a DM-32UV (2026-10-26); the web installer's own steps are still untested on a radio |
 | Board name | `dm32` |
+
+To install this fork (RadioFoundry-Packet) on the DM-32UV, build it from the fork and flash it through the update
+mode above. The web installer on radiofoundry.org writes official RadioFoundry, which has no Packet menu. The
+[fork README](https://github.com/Rob277/RadioFoundry-Packet#building-and-installing) has the build and flash commands,
+and [Installing](02-installing.md#install-this-fork) has the fork steps.
 
 ### DM-32UV keys
 

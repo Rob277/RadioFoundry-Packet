@@ -5,6 +5,10 @@
 This chapter is for a Baofeng DM-32UV running Baofeng's stock firmware. One program, `dm32_migrate.py`, does the
 whole move over the programming cable:
 
+> **RadioFoundry-Packet fork:** the web installer and Codeplug Editor on radiofoundry.org install official
+> RadioFoundry, not this fork. Build this fork's image first ([Install this fork](02-installing.md#install-this-fork)),
+> then use that image with `dm32_migrate.py`. The web installer has no packet feature.
+
 1. It reads your codeplug from the radio: channels, zones, contacts, RX group lists, your DMR ID.
 2. It flashes RadioFoundry through the radio's own bootloader (update mode).
 3. It writes the codeplug back, plus the DMR ID (callsign) database.

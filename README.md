@@ -1,7 +1,8 @@
 # RadioFoundry-Packet
 
 A fork of [RadioFoundry](https://github.com/radiofoundry/radiofoundry) with a built-in packet node and terminal for
-supported handheld and mobile radios.
+supported handheld and mobile radios. Packet is built in on nine radios and has been flashed and tried on the Baofeng
+DM-32UV only; see [Packet support](#packet-support).
 
 **Based on [RadioFoundry](https://github.com/radiofoundry/radiofoundry), MIT licensed.**
 This is a personal fork by Rob277. It is not an official RadioFoundry release, and the RadioFoundry maintainers do not
@@ -12,26 +13,27 @@ support it. All upstream work is by The RadioFoundry Authors ([AUTHORS](AUTHORS)
 - **Packet terminal**: connect to another station, type lines, read the reply, and scroll through the history on the
   radio screen.
 - **Node mode**: accept incoming connections and answer simple commands (`HELP`, `INFO`, `PORTS`, `MH`, `MAIL`,
-  `EX`). Messages left by callers go to the inbox. Outbox mail is delivered when the station connects and asks for it.
+  `EX`, `BYE`, `QUIT`). Messages left by callers go to the inbox. Outbox mail is delivered when the station connects and asks for it.
 - **AX.25 and IL2P**: connected-mode AX.25 with a selectable over-the-air format. The radio receives both formats
   and answers each caller in the format it used.
-- **Stations heard**: a connect list of the stations heard with their frame counts, kept across power cycles.
+- **Stations heard**: a connect list of the stations heard, kept across power cycles.
 - **Beacon**: the node can send a text beacon at a set interval.
-- **USB KISS TNC option**: the packet channel can be given to a computer over the USB host link instead of the
-  on-radio terminal. The radio does not send, retry or beacon while the TNC is on.
+- **USB TNC option**: the menu row called **USB TNC** gives the packet channel to a computer over the radio's host
+  port (USB, or the programming cable on radios without USB) instead of the on-radio terminal. The radio does not
+  send, retry or beacon while the TNC is on.
 - **`TX PCKT` status pill**: while the packet terminal sends, Home shows `TX PCKT` and `SENDING`. APRS sends on FM
   still show `TX APRS`.
 
 Packet uses the APRS engine's AFSK modem without changing the stored APRS settings. The feature is built with
-`CONFIG_PACKET`, which turns on where `CONFIG_APRS`, `CONFIG_APRS_AFSK` and FM are on. It shares the ACK/beacon
-machinery of APRS on FM.
+`CONFIG_PACKET`, which turns on where `CONFIG_APRS`, `CONFIG_APRS_AFSK`, `CONFIG_APRS_RX` and FM are on. It shares
+the ACK/beacon machinery of APRS on FM.
 
 ## Radios and status
 
 <!-- generated: tools/boards.py docs radios; edit boards/*/board.toml [status] and docs/spec/radios.md -->
 | Radio | Builds | Host tests | On the radio | Support |
 |---|:---:|:---:|:---:|---|
-| [Baofeng DM-32UV](docs/testing/dm32-bringup.md) | ● | ● | ● | FM and DMR voice both ways, CTCSS/DCS, APRS both ways, GPS data, the hotspot and each split duplex half work on air. Open: FM deviation at 12.5 kHz and an outdoor GPS fix. |
+| [Baofeng DM-32UV](docs/testing/dm32-bringup.md) | ● | ● | ● | FM and DMR voice both ways, CTCSS/DCS, APRS both ways, GPS data, the hotspot and each split duplex half work on air. The packet terminal and node are built and host tested. Open: FM deviation at 12.5 kHz, an outdoor GPS fix and full packet on-air checks. |
 | [Baofeng DM-1701](docs/spec/hardware-dm1701.md), Retevis RT84 | ● | ● | ● | FM, DMR voice and data, text messages, alerts, emergency, scan, the hotspot, single frequency repeating, each split duplex half and the USB network services work on air. Open: standalone SFR and a two-radio split duplex pair. |
 | [Baofeng DM-1801 Pro](docs/testing/dm1801pro-bringup.md), DM-1801 | ● | ● | ● | FM with CTCSS/DCS, DMR voice with the radio's own codec, DMR data and text, the hotspot, single frequency repeating, the PPP network services and each split duplex half work on air. Open: VHF transmit and VOX. |
 | [Radioddity DB25-D PRO](docs/spec/hardware-db25d.md), Kydera CDR-300UV (mobile) | ● | ● | ● | FM and DMR voice both ways, the hotspot, the DMR VFO, the PPP network services, cable programming and settings storage work on the radio. The older FD6818 batches run the same image, untested on a radio. Open: the Retevis RT73. |
@@ -52,35 +54,85 @@ machinery of APRS on FM.
 | BTECH DMR-6X2 / DMR-6X2 PRO, Alinco DJ-MD5, Radioddity GD-AT10G | ○ | ○ | ○ | Planned. Follows the AT-D878UV port. |
 <!-- end generated -->
 
+## Packet support
+
+Packet is built in the default image on the DM-32UV, DM-1701, DM-1801 Pro, DB25-D PRO, MD-UV380, MD-9600, GD-88,
+RT10 and DM-36. It is not built on the MD-380 or the AT-D578UV.
+
+Only the DM-32UV has been flashed with this fork. On the air, packet frames were sent during connect attempts. A
+complete two-way link, node session, mailbox delivery, IL2P contact and host TNC session are not recorded yet.
+Treat packet as experimental on every other radio. The [Radio reference](docs/user/23-radios.md#packet-support) lists
+each radio.
+
 ## Status
 
-- Built and flashed on a Baofeng DM-32UV.
+- Built and flashed on a Baofeng DM-32UV. No other radio has been flashed with this fork.
 - Host tests pass for the packet engine, the IL2P loop, the radio core and the UI flows (including the `TX PCKT`
   pill).
 - On the air: packet frames were transmitted from the DM-32UV during connect attempts. The `TX APRS` pill was seen
   on the radio. The `TX PCKT` pill is covered by host tests, but a radio screenshot of it has not been captured yet.
-- The user manual describes the packet terminal, node, mailbox, stations list, beacon and USB TNC in
+  A complete two-way link, node session, mailbox delivery, IL2P contact and host TNC session are not recorded yet.
+- The packet feature is new. Treat it as experimental until the on-air checks are complete.
+- The user manual describes the packet terminal, node, mailbox, stations list, beacon and host TNC in
   [the packet page](docs/user/13-packet.md). The behavior is in [docs/spec/packet.md](docs/spec/packet.md).
 
 ## Building and installing
 
-You need make, Python 3.11 or later, and `arm-none-eabi-gcc` (STM32F405 radios) or a `csky-elf` GCC (HR_C7000
-radios).
+This fork has no hosted installer and no releases with compiled images. Do not use the web installer or web flasher
+on [radiofoundry.org](https://radiofoundry.org): it writes official RadioFoundry, which has no Packet menu, and it
+will replace this fork on a radio that already runs it.
+
+Clone the fork with its submodules:
 
 ```
+git clone https://github.com/Rob277/RadioFoundry-Packet.git
+cd RadioFoundry-Packet
+git submodule update --init
 tools/boards.py list        # the board ids
-make BOARD=dm32             # one board's image; there is no default board
-make -C tests/host          # host tests
-tools/ci.sh                 # everything a pull request must pass
 ```
 
-Toolchains, make targets and each radio's flashing route: [building](docs/dev/building.md). This fork has no hosted
-installer. The web installer and web flasher on radiofoundry.org install official RadioFoundry images, not this
-fork's build.
+You need make, Python 3.11 or later, and the compiler for your board:
 
-This repository ships no compiled firmware image and no AMBE codec. DMR voice needs the proprietary AMBE+2 vocoder
-from the radio's own stock firmware ([the codec](docs/dev/codec.md)). Without a codec, DMR voice is off and FM
-(including APRS and the packet terminal) still runs.
+- STM32F405 radios: `arm-none-eabi-gcc` (`tools/install-arm-toolchain.sh` installs the pinned release).
+- HR_C7000 radios such as the DM-32UV: `csky-elf-gcc`. Build the toolchain once with
+  `tools/build-csky-toolchain.sh`, or use the Docker image with
+  `tools/docker/csky-toolchain/run.sh make BOARD=<board>`.
+
+Build the image. For the DM-32UV:
+
+```
+make BOARD=dm32
+```
+
+To include DMR voice in the image, put the radio's stock firmware file in `codecs/` before the build. For the
+DM-32UV that is `DM32.01.01.049.bin`. The build then writes `build/dm32/rfoundry_dm32_codec.bin`. Without the codec
+file it writes `build/dm32/rfoundry_dm32.bin`: FM, APRS and the packet terminal work, but DMR voice shows "No codec:
+voice off" ([the codec](docs/dev/codec.md)).
+
+Flash the DM-32UV through its update mode over the programming cable:
+
+1. Turn the radio off and connect the cable.
+2. Hold **PTT** and **SK1** (the side key just below PTT) and turn the radio on. The green LED lights. Release both
+   keys.
+3. On the computer, install `pyserial` if needed, check the cable with `python3 tools/serial_loader.py --list-ports`,
+   then write the image:
+
+```
+python3 tools/serial_loader.py --model dm32 build/dm32/rfoundry_dm32_codec.bin
+```
+
+Use `build/dm32/rfoundry_dm32.bin` if you did not merge the codec. The loader prints a plan; `--dry-run` checks
+the image and cable without writing. To go back to stock, flash Baofeng's `DM32.01.01.049.bin` with
+`python3 tools/serial_loader.py --stock DM32.01.01.049.bin`; back up the codeplug first
+([Moving from stock DM-32UV](docs/user/19-moving-from-stock-dm32.md)).
+
+Other boards use the build and flash route in [building](docs/dev/building.md) and their section in the
+[Radio reference](docs/user/23-radios.md). Packet has not been tried on those boards yet.
+
+Run the host checks with `make -C tests/host`; `tools/ci.sh` runs everything a pull request must pass. This
+repository ships no compiled firmware image and no AMBE codec. DMR voice needs the proprietary AMBE+2 vocoder from
+the radio's own stock firmware ([the codec](docs/dev/codec.md)). Without a codec, DMR voice is off and FM (including
+APRS and the packet terminal) still runs.
 
 ## Documentation
 

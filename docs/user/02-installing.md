@@ -2,6 +2,47 @@
 
 # Installing
 
+> **RadioFoundry-Packet fork:** the web installer and web flasher on [radiofoundry.org](https://radiofoundry.org/flash/index.html)
+> install official RadioFoundry, not this fork. Official RadioFoundry has no Packet menu, and installing or updating with it
+> replaces this fork on the radio. To install or update this fork, follow [Install this fork](#install-this-fork).
+
+## Install this fork
+
+This manual covers RadioFoundry-Packet, a personal fork by Rob277 that adds the packet terminal and node. The fork has
+no hosted installer and no compiled images in the repository. Build the image from the fork and flash it yourself:
+
+1. Clone the fork with its submodules:
+   ```
+   git clone https://github.com/Rob277/RadioFoundry-Packet.git
+   cd RadioFoundry-Packet
+   git submodule update --init
+   ```
+2. Install make, Python 3.11 or later and the compiler for your board ([Building](../dev/building.md)):
+   `arm-none-eabi-gcc` for STM32F405 radios, or `csky-elf-gcc` for HR_C7000 radios. The Docker command
+   `tools/docker/csky-toolchain/run.sh make BOARD=<board>` builds without installing the csky compiler.
+3. Find your board id with `tools/boards.py list` and build:
+   ```
+   make BOARD=<board>
+   ```
+   The image is `build/<board>/rfoundry_<board>.bin`. For DMR voice, copy the radio's stock firmware file into `codecs/`
+   before the build; the build also writes `build/<board>/rfoundry_<board>_codec.bin` with the codec in it
+   ([the codec](../../codecs/README.md)). Without the codec, FM, APRS and packet still run.
+4. Flash the image with the route for your radio in [Building](../dev/building.md) and its Installing section in the
+   [Radio reference](23-radios.md). For a radio that takes its image through the serial loader (update mode over the
+   programming cable), put the radio in update mode, check the cable with
+   `python3 tools/serial_loader.py --list-ports`, and write the image:
+   ```
+   python3 tools/serial_loader.py --model <board> build/<board>/rfoundry_<board>_codec.bin
+   ```
+   Use the plain `.bin` if you did not merge the codec. `--dry-run` checks the image and cable without writing.
+
+The [Radio reference](23-radios.md#packet-support) lists which radios build packet and what has been checked. At this
+time only one radio has been flashed with the fork, and its on-air packet checks are not complete. Treat packet as
+experimental.
+
+The rest of this chapter describes installing official RadioFoundry with the web installer, which the fork inherits.
+Those steps install official RadioFoundry, not this fork.
+
 The recommended way to install RadioFoundry, update it, back up a radio and restore it is the **web installer** on the
 project's web site, [radiofoundry.org](https://radiofoundry.org/flash/index.html). It runs in a Chromium-based browser
 (Chrome, Edge) and needs nothing installed. The files you load into it never leave your computer. Nothing here changes
@@ -33,6 +74,9 @@ RadioFoundry uses a different codeplug layout from the stock firmware. If you go
 backup. The web installer's own backup (below) holds it too.
 
 ## Install with the web installer
+
+**These steps install official RadioFoundry, not RadioFoundry-Packet.** Do not use them to install or update this fork;
+use [Install this fork](#install-this-fork) above.
 
 Open the [web installer](https://radiofoundry.org/flash/index.html), choose **Install**, and follow the steps (a radio
 that runs RadioFoundry already: [Updating RadioFoundry](#updating-radiofoundry)):
@@ -262,6 +306,9 @@ matrix](../feature-matrix.md) and your radio's section of the [Radio reference](
 installs.
 
 ## Advanced: rfoundry on the command line
+
+**The releases here are official RadioFoundry, not this fork.** `--release latest` installs official RadioFoundry without
+the packet feature. Use it only for a local build of this fork, as under [Install this fork](#install-this-fork).
 
 Each release carries **rfoundry**, one file per system, `rfoundry-<version>-<system>`. You can also `pipx install` it
 ([tools/rfoundry/README.md](../../tools/rfoundry/README.md)).

@@ -34,8 +34,9 @@ the on-radio link is dropped and the terminal and node do not send, retry or bea
 ## 2. Link engine
 
 One link serves either the operator's own session or a node caller. Every link uses connected-mode AX.25 with a
-modulo-8 send and receive sequence, window k = 2, T1 = 4000 ms, N2 from the settings (default 10) and the configured
-paclen (16 to 128 bytes). The operator's callsign must not be `N0CALL`; invalid records fall back to the defaults.
+modulo-8 send and receive sequence, window k = 2, T1 = 4000 ms, N2 from the settings (default 10; the engine accepts
+1 to 15, the Packet menu steps 2 to 15) and the configured paclen (the engine accepts 16 to 128 bytes, the Packet menu
+steps 32 to 128 in 16-byte steps). The operator's callsign must not be `N0CALL`; invalid records fall back to the defaults.
 
 - Calling sends SABM with P/F set and retries it on T1 until UA or DM arrives. A timeout shows `*** Link timeout`.
 - An incoming SABM for a free link with Node mode on is accepted with UA (P/F) and starts the landing page. Without
@@ -116,8 +117,8 @@ dropped. The host and the KISS TNC always exchange AX.25 frames; the air format 
 ## 6. Screens
 
 Tools > Packet (key 7 on a trimmed build with fewer tools; otherwise the next free key, or no key when 1-9 are filled) opens the Packet menu: Status, Terminal, Stations, Inbox, Outbox, Callsign, Channel, Node mode, Stay on
-link, Format, Beacon, Beacon every, Beacon text, Power, TX delay, Paclen, Retries, USB TNC (with a host link) and Turn
-off. Status opens the Packet status page. Terminal opens the text screen, Stations the connect list, Inbox and Outbox
+link, Format, Beacon, Beacon every, Beacon text, Power, TX delay, Paclen, Retries, USB TNC (with a host link: USB or
+the programming cable) and Turn off. Status opens the Packet status page. Terminal opens the text screen, Stations the connect list, Inbox and Outbox
 their lists; OK
 reads a message or calls a station, hold OK forgets or deletes, hold # clears a list, and Back leaves a screen (a
 first Back with a link active asks again unless Stay on link is on).

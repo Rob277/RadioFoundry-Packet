@@ -54,7 +54,7 @@ The [Radio reference](23-radios.md) lists them for each radio.
 - A VFO for tuning a frequency by hand, in FM or in DMR. Air band AM and FM broadcast receive on radios with the hardware.
 - Scan of a zone or of the VFO band, and dual watch on two channels.
 - APRS: position, status and messages on FM, positions over DMR, a KISS TNC.
-- Packet: a 1200 baud FM packet terminal and node in AX.25 or IL2P, with a mailbox, stations heard and a USB KISS TNC.
+- Packet: a 1200 baud FM packet terminal and node in AX.25 or IL2P, with a mailbox, stations heard and a KISS TNC on the host port (USB or the programming cable).
 - Hotspot: the radio is an MMDVM modem for MMDVMHost and Pi-Star style hosts, with a single frequency repeater mode
   (MMDVM SFR).
 - USB network mode: the radio is a USB network adapter and routes IP over DMR. On that link it serves a status page,
